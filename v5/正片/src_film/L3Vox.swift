@@ -103,7 +103,7 @@ func lv203(_ f: inout Fr,_ e: inout Env,_ u: Float,_ t: Float) { let A = lcF(16)
 // ───────── 灯管：细玻璃管，管芯近白，外圈才是颜色。沿着字形的等距线走，拐角自然是圆的 ─────────
 let nAo = V3(0.50,0.89,0.94), nKin = V3(1.0,0.82,0.48), nGo = V3(0.47,0.47,0.52)
 /// 一格灯管：dn 离管心多远（沿字面），dz 离管心多高，r 管径；返回 0 是管外
-func nTube(_ dn: Float,_ dz: Float,_ r: Float,_ c: V3) -> UInt32 { let l = (dn*dn+dz*dz).squareRoot(); if l > r { return 0 }; return vx(mix(c,V3(1,1,1),0.42*ss(0.62,0.98,dz/r)),2) }
+func nTube(_ dn: Float,_ dz: Float,_ r: Float,_ c: V3) -> UInt32 { let l = (dn*dn+dz*dz).squareRoot(); if l > r { return 0 }; return vx(mix(c,V3(1,1,1),0.34*ss(0.74,1.0,dz/r)),2) } // 芯只留窄窄一线，颜色才站得住
 
 // ───────── 207 吊着的五块字牌：朱漆描金的板，贴金的立体字，字边的金槽里嵌一圈青灯管 ─────────
 // 台顶的横杆圈上放下四根钢索，吊着一副长方的桁架；字牌挂在前后两根桁架上，前后错开。人在前，字牌在中间，全息在后头
@@ -126,17 +126,20 @@ struct Hull { let N = 300; var d: [Float]; let w: Float = 1.5
     let a = edt(g), b = edt(g.map { $0 > 0 ? 0 : 1e9 }); var o = (0..<n*n).map { (a[$0] > 0 ? a[$0]-0.5 : 0.5-b[$0])*h-R }
     for _ in 0..<2 { let s = o; for j in 1..<n-1 { for i in 1..<n-1 { var t: Float = 0; for y in -1...1 { for x in -1...1 { t += s[(j+y)*n+i+x] } }; o[j*n+i] = t/9 } } }; d = o }
   func at(_ q: V2) -> Float { let x = (q.x/1.5+0.5)*300-0.5, y = (q.y/1.5+0.5)*300-0.5; if x < 0 || y < 0 || x >= 299 || y >= 299 { return -1 }; let i = Int(x), j = Int(y), a = x-Float(i), b = y-Float(j); return mix(mix(d[j*300+i],d[j*300+i+1],a),mix(d[(j+1)*300+i],d[(j+1)*300+i+1],a),b) } }
+/// 灯管，连同它晕在漆面上的一圈青光：光是漆面自己亮，不另叠一层
+let lxCy = V3(0.010,0.44,1.0)
+func lxNe(_ h: Float,_ z: Float) -> UInt32 { let t = nTube(h+0.026,z-0.066,0.0245,lxCy); if t != 0 { return t }; if z > 0.0083 || h > -0.070 || h < -0.21 { return 0 }; let d = -0.070-h; let a = 0.60*exp(-d/0.050)*(1-ss(0.05,0.135,d)); return a < 0.010 ? 0 : vx(lxCy*a,7) }
 func lxKit() { let L = lcF(21); let s = lxSt, W = lxW, H = lxH, fs: Float = 1/120
   for i in 0..<L.count { let c = L[i].c; let hu = Hull(c,lxFn,0.040); func ed(_ p: V3) -> Float { gAt(c,lxFn,V2(p.x,p.y))+lxFat }; func hd(_ p: V3) -> Float { hu.at(V2(p.x,p.y)) }; let sl: Float = 1/112
-    vP("@lx_c\(i)",V3(-0.62,-0.62,0),V3(0.62,0.62,0.14),0,sl) { p in let h = hd(p); if h < -0.070 { return 0 }; if h < -0.050 { return p.z < 0.074 ? vx(V3(0.93,0.68,0.32),4) : 0 } /* 槽的外沿 */; let e = ed(p); if e <= 0 { return p.z < 0.030 ? vx(V3(0.135,0.050,0.040)) : 0 } /* 槽底，也是笔画中间透出来的底 */
+    vP("@lx_c\(i)",V3(-0.62,-0.62,0),V3(0.62,0.62,0.14),0,sl) { p in let h = hd(p); if h < -0.070 { return 0 }; if h < -0.050 { return p.z < 0.074 ? vx(V3(0.93,0.68,0.32),4) : 0 } /* 槽的外沿 */; let e = ed(p); if e <= 0 { return p.z < 0.030 ? vx(V3(0.030,0.040,0.105)) : 0 } /* 槽底，也是笔画中间透出来的底 */
       let cz = 0.108-p.z; if cz < 0 || e < 0.020-cz { return 0 } /* 倒角 */; if e < 0.022 && cz < 0.022 { return vx(V3(0.97,0.80,0.47)) }; let y = simd_clamp(p.y+0.5,0,1); return p.z > 0.080 ? vx(mix(V3(0.70,0.42,0.15),V3(0.90,0.68,0.33),y)*(0.96+0.07*vn(V2(p.x*7,p.y*7)))) : vx(V3(0.72,0.44,0.17)) }
     // 灯管：灭着的时候是浅灰的玻璃，通了电换成发光的那一份，分几段从左往右接过去
     vP("@lx_o\(i)",V3(-0.66,-0.66,0.02),V3(0.66,0.66,0.12),0,fs) { p in let d = hd(p)+0.026, z = p.z-0.064; return d*d+z*z < 0.0185*0.0185 ? vx(nGo) : 0 }
-    for b in 0..<lxK { let x0 = -0.66+1.32*Float(b)/Float(lxK), x1 = -0.66+1.32*Float(b+1)/Float(lxK); vP("@lx_n\(i)_\(b)",V3(x0-0.02,-0.66,0.02),V3(x1+0.02,0.66,0.12),0,fs) { p in p.x < x0 || p.x >= x1 ? 0 : nTube(hd(p)+0.026,p.z-0.066,0.0245,V3(0.06,0.60,0.86)) } } }
+    for b in 0..<lxK { let x0 = -0.66+1.32*Float(b)/Float(lxK), x1 = -0.66+1.32*Float(b+1)/Float(lxK); vP("@lx_n\(i)_\(b)",V3(x0-0.02,-0.66,0),V3(x1+0.02,0.66,0.12),0,fs) { p in p.x < x0 || p.x >= x1 ? 0 : lxNe(hd(p),p.z) } } }
   vP("@lx_bd",V3(-W-0.02,-H-0.02,-0.14),V3(W+0.02,H+0.16,0.05),0,s) { p in let q = V2(p.x,p.y); for sx in [Float(-1),1] { let r = length(V2(length(V2(p.x-sx*0.44,p.y-H-0.055))-0.055,p.z+0.06)); if r < 0.020 { return vx(lvGold,4) } }; let d = lxBd(q,W,H,0.17); if d < 0 || p.z > 0.045 || p.z < -0.13 { return 0 }; let f = p.z > 0 || p.z < -0.11
-    if d < 0.040 || (d > 0.098 && d < 0.118 && p.z < 0.020) { return vx(f ? V3(0.93,0.66,0.29) : V3(0.70,0.46,0.18),4) }; if p.z > 0 { return 0 }; if d < 0.098 { return p.z < -0.012 ? vx(V3(0.15,0.075,0.050)) : 0 }
+    if d < 0.040 || (d > 0.098 && d < 0.118 && p.z < 0.020) { return vx(f ? V3(0.93,0.66,0.29) : V3(0.70,0.46,0.18),4) }; if p.z > 0 { return 0 }; if d < 0.098 { return p.z < -0.012 ? vx(V3(0.060,0.050,0.080)) : 0 }
     // 朱漆的面：大片的青海波，描得很淡的金
-    let sx: Float = 0.36, sy: Float = 0.13; let row = Int(floor(p.y/sy)); var dm: Float = 9; for j in 0..<3 { let R = row-1+j; let ox: Float = R%2 == 0 ? 0 : sx/2; let dx = p.x-ox-((p.x-ox)/sx).rounded()*sx; let l = length(V2(dx,p.y-Float(R)*sy)); if l < sx*0.55 { dm = l } }; let w = dm < 8 && fr1(dm/(sx*0.275)) < 0.16; return vx(w ? V3(0.36,0.145,0.085) : V3(0.205,0.058,0.042)) }
+    let sx: Float = 0.36, sy: Float = 0.13; let row = Int(floor(p.y/sy)); var dm: Float = 9; for j in 0..<3 { let R = row-1+j; let ox: Float = R%2 == 0 ? 0 : sx/2; let dx = p.x-ox-((p.x-ox)/sx).rounded()*sx; let l = length(V2(dx,p.y-Float(R)*sy)); if l < sx*0.55 { dm = l } }; let w = dm < 8 && fr1(dm/(sx*0.275)) < 0.16; return vx(w ? V3(0.155,0.130,0.150) : V3(0.022,0.030,0.092)) }
   vP("@lx_fo",V3(-W,-H,-0.02),V3(W,H,0.05),0,0.0125) { p in let d = lxBd(V2(p.x,p.y),W,H,0.17)-0.069, z = p.z-0.012; return d*d+z*z < 0.0175*0.0175 ? vx(nGo) : 0 }
   for b in 0..<lxF { let x0 = -W+2*W*Float(b)/Float(lxF), x1 = -W+2*W*Float(b+1)/Float(lxF); vP("@lx_f\(b)",V3(x0-0.02,-H,-0.02),V3(x1+0.02,H,0.05),0,0.0125) { p in p.x < x0 || p.x >= x1 ? 0 : nTube(lxBd(V2(p.x,p.y),W,H,0.17)-0.069,p.z-0.012,0.020,nKin) } }
   // 红白两股拧成的绳，一根一米；钢索也是一米一根
@@ -173,8 +176,8 @@ func lv207(_ f: inout Fr,_ e: inout Env,_ u: Float,_ t: Float) { let b1: Float =
     let C0 = M[3].xyz3-F*0.1, up = V3(0,0.6,0), k1 = q0 > 0 ? min(1,ex(C0-V3(0,y,0))/max(1e-4,max(ex(C0),max(ex(C0+up),ex(C0-up))))) : 1, tn = V3(repeating: k1)
     f.add("@lx_bd",vin(M,tn)); f.add("@lx_lp",vin(M*T4(V3(0,lxH,0.0)),V3(1,1,1),g*0.9)); for sx in [Float(-1),1] { f.add("@lx_rp",vin(H0*T4(V3(sx*0.44*S,-ly,-0.06*S))*S4(V3(0.72,ly+0.12,0.72)))) }; f.add("@lv_ts",vin(M*T4(V3(0,-lxH-0.01,-0.05))*S4(V3(repeating: 0.42))))
     f.add("@lx_fo",vin(M,tn)); for b in 0..<lxF { let k = on(-lxW+2*lxW*(Float(b)+0.5)/Float(lxF)); if k > 0.004 { f.add("@lx_f\(b)",vin(M,V3(1,1,1),g*0.62*k)) } }
-    f.add("@lx_c\(i)",vin(M,tn)); f.add("@lx_o\(i)",vin(M,tn)); var kk: Float = 0; for b in 0..<lxK { let k = on(-0.66+1.32*(Float(b)+0.5)/Float(lxK)); kk += k/Float(lxK); if k > 0.004 { f.add("@lx_n\(i)_\(b)",vin(M,V3(1,1,1),g*0.86*k)) } }
-    let p = M*V4(0,lxH-0.02,0.50,1), p2 = M*V4(0,0,0.70,1); f.lamps.append(lmp(p.xyz3,0.10,V3(1.0,0.80,0.54),2.6)); if kk > 0.02 { f.lamps.append(lmp(p2.xyz3,0.28,V3(0.45,0.88,1.0),1.9*kk)) }
+    var kk: Float = 0; for b in 0..<lxK { let k = on(-0.66+1.32*(Float(b)+0.5)/Float(lxK)); kk += k/Float(lxK); if k > 0.004 { f.add("@lx_n\(i)_\(b)",vin(M,V3(1,1,1),g*kn("x_ne",2.4)*k)) } }; f.add("@lx_c\(i)",vin(M,tn*mix(1,kn("x_cd",0.42),kk))); f.add("@lx_o\(i)",vin(M,tn*mix(1,0.42,kk)))
+    let p = M*V4(0,lxH-0.02,0.50,1), p2 = M*V4(0,0,0.70,1); f.lamps.append(lmp(p.xyz3,0.10,V3(1.0,0.80,0.54),2.6)); if kk > 0.02 { f.lamps.append(lmp(p2.xyz3,0.28,V3(0.45,0.88,1.0),1.2*kk)); for (sx,sy) in [(Float(-0.52),Float(0.30)),(0.52,0.30),(-0.52,-0.36),(0.52,-0.36)] { f.lamps.append(lmp((M*V4(sx,sy,0.13,1)).xyz3,0.05,V3(0.04,0.62,1.0),kn("x_ng",0.12)*kk)) } } // 灯管的光落在朱漆板上，字的四周泛一圈青
     if lyDbg { let V = Vw(f.cam); func pj(_ q: V4) -> V3 { let v = (M*q).xyz3-V.c.p; let z = dot(v,V.F); return V3(dot(v,V.Rt)/(z*V.H),dot(v,V.U)/(z*V.H),z) }; let a = pj(V4(-lxW,-lxH,0,1)), b = pj(V4(lxW,lxH,0,1)), c = pj(V4(0,0.46,0,1)), d = pj(V4(0,-0.46,0,1)); print(String(format: "牌%d u%.2f 唱%.2f 框(%.2f…%.2f, %.2f…%.2f) 远%.1f 对焦%.1f 字高%.3f 亮%.2f",i,u,ta+0.08,a.x,b.x,a.y,b.y,a.z,f.focus,(c.y-d.y)/2,kk)) } }
   if lyDbg { f.ap = 0; f.tilt = .zero } }
 

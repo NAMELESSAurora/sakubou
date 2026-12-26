@@ -1,0 +1,35 @@
+.DS_Store
+__pycache__/
+.claude/
+vendor
+
+# 成片、样片：单个文件超过 GitHub 上限，由程序渲出来
+*.mp4
+*.mov
+/renders/
+
+# 编译结果、分段、缓存
+/v3/build/
+/v3/out/
+/v4/lab/build/
+/v4/lab/cache/
+/v4/lab/data/foxrig_*
+/v5/灰模/build/
+/v5/正片/build/
+/v5/底模/tools/glbview
+/v5/底模/tools/toonbake
+/v5/底模/tools/voxbake
+
+# 歌曲：版权属于水曜日のカンパネラ，不进仓库
+/v5/**/*.wav
+/v5/**/*.m4a
+/v5/**/*.mp3
+# v4 的配乐是自己用 Gemini 做的，只留 mp3 和 m4a
+/v4/**/*.wav
+
+# Tripo 底模原件，每个 150 MB 以上；程序读的是转好的 .vx 和 .cvt。清单见 docs/4_不在仓库里的东西.md
+/v5/**/*.glb
+/v4/神狐/*_5m.glb
+
+# 源码备份已经补进 git 历史，见标签
+/v5/正片/源码备份_*/

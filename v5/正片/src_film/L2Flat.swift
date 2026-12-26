@@ -21,7 +21,11 @@ func fSt(_ f: inout Fr,_ n: String,_ p: V3,_ r: V3,_ u: V3,_ s: Float,_ k: Float
 /// 贴纸怎么来：从很小一点转着长大，过头一点再收住。不许一下子整个冒出来（用户 2026-12-25：“歌词场景元素出现的稍微有一点缺少过渡衔接”）
 func stG(_ k: Float) -> Float { max(0.05,spr(k,10.5,0.62)) }
 /// 灯管：灭着的时候是一根灰白的玻璃管，g 从 0 到 1 是光从起笔流到收笔，走完就稳在那儿。off 给了就用画好的灭管子那张；亮的比灭的往外 gap 米
-func fNeo(_ f: inout Fr,_ n: String,_ p: V3,_ r: V3,_ u: V3,_ s: Float,_ g: Float,_ lit: Float,off: String? = nil,em: Float = 2.4,gap: Float = 0.012) { if let o = off { fPl(&f,o,p,r,u,s,0.62) } else { fPl(&f,n,p,r,u,s,0.46,V3(0.60,0.66,0.76)) }; if g > 0.002 { fPl(&f,n,p+normalize(cross(r,u))*gap,r,u,s,lit,on: min(1,g),em: em) } }
+/// 霓虹的三种灯色：粉、青、金（用户 2026-12-25：“灯管要发光，且不要太刺眼，要有霓虹灯感”）。hue 给了就按灯管画：管芯近白、外圈是颜色；hw 是管子半径（占图边长几成）
+let nePk = V3(1.0,0.13,0.44), neCy = V3(0.04,0.66,1.0), neAu = V3(1.0,0.50,0.10)
+func fNeo(_ f: inout Fr,_ n: String,_ p: V3,_ r: V3,_ u: V3,_ s: Float,_ g: Float,_ lit: Float,off: String? = nil,em: Float = 2.4,gap: Float = 0.012,hue: V3? = nil,hw: Float = 0.02) { if let o = off { fPl(&f,o,p,r,u,s,0.62) } else { fPl(&f,n,p,r,u,s,0.46,V3(0.60,0.66,0.76)) }; if g > 0.002 { if let h = hue { f.card(Cd(n: n,p: p+normalize(cross(r,u))*gap,r: r,u: u,s: s,md: 8,on: min(1,g),off: hw,lit: lit,col: h,em: em)) } else { fPl(&f,n,p+normalize(cross(r,u))*gap,r,u,s,lit,on: min(1,g),em: em) } } }
+/// 灯管照在后头那张纸上：把那张纸换成画法 7。tube 哪一根灯管，g 亮到几成，rt 纸的图比灯管的图大几倍，col 灯色乘亮度
+func neoOn(_ i: inout Ins,_ tube: String,_ g: Float,_ rt: Float,_ col: V3) { if g < 0.002 { return }; i.ext = V4(i.ext.x,Float(lyTx.id(tube))+0.99*min(1,g),7,rt); i.col = V4(col,i.col.w) }
 /// 光流过去的快慢：起得快，收得软
 func flow(_ x: Float,_ d: Float) -> Float { let k = simd_clamp(x/d,0,1); return 1-(1-k)*(1-k)*(1+0.35*k) }
 /// 一口气滑过去：时间点 a、位置 b，中间不停，不回头
@@ -51,7 +55,7 @@ func fKasa11(_ f: inout Fr,_ u: Float,_ t: Float) { let L = lcF(11); let n = L.c
     fPl(&f,bk,p-N*0.013,r*w,v,S,lit*0.92,em: 0.10); fPl(&f,fc,p,r*w,v,S,lit,em: 0.17)
     // 扇骨：底下一根竹，从扇轴一直撑到外沿；上面一圈细灯管，铺开就从扇柄往外流亮，合扇以前光先退回去
     let pe = ph-st*0.5*w*0.97; fRod(&f,"a\(i)",O+V3(cos(pe),0,sin(pe))*1.28+Y*0.045,pt(pe,3.36*M,-0.035),0.022,fBam)
-    let g = flow(x-0.10,0.40)*(1-s5((t-89.98-0.012*Float(i))/0.22)); fNeo(&f,"f_rn_on",p+N*0.0125,r*w,v,S,g,kn("a_nl",0.62),gap: 0.010) }
+    let g = flow(x-0.10,0.40)*(1-s5((t-89.98-0.012*Float(i))/0.22)); fNeo(&f,"f_rn_on",p+N*0.0125,r*w,v,S,g,kn("a_nl",0.62),em: kn("a_ne",2.2),gap: 0.010,hue: neCy,hw: 0.009) }
   // 整圈唱满的那一下，胖星星贴在圈外的石台上
   let k = t-89.90; if k > 0 { let ph = ph0+(Float(n)+kn("a_sa",0.45))*st; let d = V3(cos(ph),0,sin(ph)); let e = rot(d,Y,0.16); fSt(&f,"st_hoshi",O+Y*0.035+d*kn("a_sr",4.55),cross(e,Y),e,kn("a_ss",1.7),k,0.6) } }
 
@@ -79,10 +83,11 @@ func fKanto12(_ f: inout Fr,_ u: Float,_ t: Float) { if t < 89.0 { return }; let
         let an: Float = sg*0.05*exp(-4.5*max(0,x0))*sin(6.0*x0)+0.006*sin(t*1.0+Float(i)*1.3); let a = rot(up,N,an), R = rot(r,N,an); let hk = at(xx,y,0.10); let H = bh*sz, B = bs*sz; let c = hk-a*(0.10*H+H*0.5*sy); let ax = 0.357*B, bz = 0.235*B
         let gl = flow(t-L[i].t+0.07,0.34)*ends; let em = 0.10+kn("b_pe",0.15)*gl
         fRod(&f,"b\(i)h",hk,hk-a*(0.10*H),0.028,fRope)
-        func rim(_ th: Float) -> V3 { R*(-cos(th)*ax)+N*(sin(th)*bz) }; for q in 0..<13 { let fr = q < 8; let t0 = fr ? PI*Float(q)/8 : PI+PI*Float(q-8)/5, t1 = fr ? PI*Float(q+1)/8 : PI+PI*Float(q-7)/5; let h = a*(B*0.5*sy); let A = c+rim(t0), D = c+rim(t1); let ua = 0.5-cos(t0)*0.357, ub = 0.5-cos(t1)*0.357; fQuad(&f,"bl\(i)_\(q)","f_cl",A-h,D-h,A+h,D+h,ua,ub,0,99,lit,em) }
+        let nm = L[i].c == "と" ? "f_nt" : i%2 == 0 ? "f_ns" : "f_nk", hue = L[i].c == "と" ? neAu : i%2 == 0 ? nePk : neCy
+        func rim(_ th: Float) -> V3 { R*(-cos(th)*ax)+N*(sin(th)*bz) }; for q in 0..<13 { let fr = q < 8; let t0 = fr ? PI*Float(q)/8 : PI+PI*Float(q-8)/5, t1 = fr ? PI*Float(q+1)/8 : PI+PI*Float(q-7)/5; let h = a*(B*0.5*sy); let A = c+rim(t0), D = c+rim(t1); let ua = 0.5-cos(t0)*0.357, ub = 0.5-cos(t1)*0.357; fQuad(&f,"bl\(i)_\(q)","f_cl",A-h,D-h,A+h,D+h,ua,ub,0,99,lit,em); if fr { neoOn(&f.dyn["gly#bl\(i)_\(q)"]![0],nm+"_on",gl,1/kn("b_ns",0.98),hue*kn("b_gw",0.62)) } }
         for (e,s) in [Float(1),-1].enumerated() { f.add("cyl#b\(i)c\(e)",Ins(M4(V4(R*(0.60*B),0),V4(a*(0.060*B),0),V4(N*(0.42*B),0),V4(c+a*(s*(H*0.5*sy+0.020*B)),1)),fWood,0.03)) }
         // 灯管字：架在灯箱前头，唱到哪个字哪个字才通电
-        let nm = L[i].c == "と" ? "f_nt" : i%2 == 0 ? "f_ns" : "f_nk"; fNeo(&f,nm+"_on",c+N*(bz+0.10),R,a*sy,B*kn("b_ns",0.98),gl,kn("b_nl",1.0),off: nm+"_off") } }
+        fNeo(&f,nm+"_on",c+N*(bz+0.10),R,a*sy,B*kn("b_ns",0.98),gl,kn("b_nl",1.0),off: nm+"_off",em: kn("b_ne",1.7),hue: hue,hw: 0.028) } }
     // 月兔坐在右边竿头，竿子接一节，它就高一节
     if g == 1 { let s = kn("b_us",2.7); let tl = 0.03*sin(t*1.1); let R = rot(r,N,tl), a = rot(up,N,tl); f.card(Cd(n: "st_usagi",p: at(0,top+s*0.33,0.16),r: R,u: a,s: s,md: 2,on: 0,lit: lit)) } } }
 
@@ -97,7 +102,7 @@ func fBook19(_ f: inout Fr,_ u: Float,_ t: Float) { let L = lcF(19); let Y = V3(
   func ax(_ i: Int) -> (V3,V3,V3) { let P = zc13+pos[i]; let e = eye-P; let N = normalize(mix(V3(-1,0,0),normalize(V3(e.x,0,e.z)),hang[i] ? 0.55 : 0.8)); return (P,N,normalize(cross(Y,N))) }
   for i in 0..<5 { let (P,N,R) = ax(i); let q = th(i); let U = Y*cos(q)+N*sin(q); let n = cross(R,U); let w = sz[i], h = leg[i]; let c = hang[i] ? P-U*(h+w/2) : P+Y*0.03+U*(h+w/2); let g = flow(t-show[i]-0.34,0.60)
     // 底板是实木，正面贴一张深藍的纸
-    fBox(&f,"c\(i)",c-n*0.07,R*w,U*w,n*0.12,fAi,0.01); fPl(&f,"f_bn",c,R,U,w/0.84,lit,em: kn("c_be",0.05))
+    fBox(&f,"c\(i)",c-n*0.07,R*w,U*w,n*0.12,fAi,0.01); fPl(&f,"f_bn",c,R,U,w/0.84,lit,em: kn("c_be",0.05)); let hue = i%2 == 0 ? neCy : nePk; do { let j = (f.lyc["f_bn"] ?? 1)-1; if f.dyn["cdq#f_bn_\(j)"] != nil { neoOn(&f.dyn["cdq#f_bn_\(j)"]![0],"f_e\(i)_on",g,10+1/(0.84*kn("c_fs",1.10)),hue*kn("c_gw",0.55)) } }
     if hang[i] { // 横枋底下绑一根竹，竹上两圈麻绳吊着板；竹的里头那端再用绳子拉回横枋
       let s: Float = i == 0 ? 1 : -1; let bz = zc13.z-s*9.2; let A = V3(P.x,P.y+0.24,bz-s*0.75), B = P+R*(s*(w/2+0.30))+Y*0.24; fRod(&f,"c\(i)h",A,B,0.095,fBam); fRod(&f,"c\(i)r",B-R*(s*0.18),V3(P.x,zc13.y+6.50,bz+s*0.40),0.030,fRope); for k in [Float(-0.30),0.30] { let q0 = P+R*(k*w)+Y*0.24; fRod(&f,"c\(i)k",q0-Y*0.13,q0+Y*0.13,0.13,fRope); fRod(&f,"c\(i)k2",q0,P+R*(k*w)-U*0.12-n*0.07,0.035,fRope) }; fRod(&f,"c\(i)w",V3(P.x,P.y+0.10,bz),V3(P.x,P.y+0.38,bz),0.16,fRope) }
     else { for s in [Float(-1),1] { fBox(&f,"c\(i)l",P+Y*0.03+U*(h/2)+R*(s*w*0.36)-n*0.07,R*0.16,U*h,n*0.10,fWood); let k = max(0,cos(q)); fRod(&f,"c\(i)b",c+U*(w*0.22)+R*(s*w*0.36)-n*0.13,P+Y*0.03+R*(s*w*0.36)-N*(0.12+1.5*k),0.045,fWood) } }
@@ -106,7 +111,7 @@ func fBook19(_ f: inout Fr,_ u: Float,_ t: Float) { let L = lcF(19); let Y = V3(
     for sd in [Float(-1),1] { for j in 0..<6 { let g1 = 1-ss(-0.14,0.04,tq[j]-hd); func at(_ q: (Float,Float)) -> V3 { fc+R*(sd*q.0*b)+U*(hs*q.1*b) }; fRod(&f,"c\(i)n",at(tp[j]),at(tp[j+1]),w*kn("c_tr",0.0135),mix(V3(0.34,0.37,0.42),tc,g1),0.05+kn("c_te",4.4)*g1) } }
     let lp = min(1,hd/1.18); if lp > 0.01 { let Pl = hang[i] ? c-N*0.75-Y*(w*0.42) : P+N*0.75+Y*0.45; f.lamps.append(lmp(Pl,0.20,tc,kn(hang[i] ? "c_lh" : "c_lp",hang[i] ? 190 : 190)*lp)) }
     // 字：和纸，两张错开当厚度，离板二十厘米；中间一圈灯管，光打在藍板上
-    let s = w*kn("c_fs",1.10); fNeo(&f,"f_e\(i)_on",c+n*0.09,R,U,s,g,kn("c_nl",0.46),em: kn("c_ne",0.55)); fPl(&f,"f_p\(i)",c+n*0.165,R,U,s,0.50,em: 0.05); fPl(&f,"f_p\(i)",c+n*0.20,R,U,s,lit,em: kn("c_fe",0.42)) }
+    let s = w*kn("c_fs",1.10); fNeo(&f,"f_e\(i)_on",c+n*0.09,R,U,s,g,kn("c_nl",1.0),em: kn("c_ne",1.5),hue: hue,hw: 0.013); let pt = mix(V3(1,1,1),i%2 == 0 ? V3(kn("c_pr",0.10),kn("c_pg",0.60),1.0) : V3(1.0,0.66,0.82),g) /* 和纸透着后头的灯色 */; let cy = i%2 == 0 ? g : 0 /* 青纸在暖灯底下会反成灰，通电后少反光、多透光 */; fPl(&f,"f_p\(i)",c+n*0.165,R,U,s,0.50*(1-0.7*cy),pt,em: 0.05); fPl(&f,"f_p\(i)",c+n*0.20,R,U,s,lit*mix(1,kn("c_pl",0.28),cy),pt,em: mix(kn("c_fe",0.42),kn("c_pe",2.6),cy)) }
   // 纸浪：两排，挡住板脚。一片正好两个浪，左右接得上；都收在台子的栏杆里头
   for row in 0..<2 { let half: Float = row == 0 ? kn("c_w0",3.3) : 6.6, X: Float = row == 0 ? kn("c_wx",5.6) : 9.6; let m = row == 0 ? 2 : 4; for i in 0..<m { let k = spr(t-(121.62+0.06*Float(i)+0.10*Float(row)),9,0.76); let q = (PI/2-0.03)*(1-k); let N = V3(-1,0,0), R = V3(0,0,1); let U = Y*cos(q)+N*sin(q); let w = 2*half/Float(m)/0.664*1.004; let z = (Float(i)-Float(m-1)/2)*2*half/Float(m); fPl(&f,"f_wa",zc13+V3(X,0.02,z)+U*(w*0.08),R,U,w,lit*(row == 0 ? 0.95 : 0.6),em: 0.10) } }
   // 胖星星贴在“目”的板子左下角，让开字

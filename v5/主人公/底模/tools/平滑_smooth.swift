@@ -1,0 +1,26 @@
+import Foundation
+import simd
+import ImageIO
+import CoreGraphics
+// 人物底模 → 平滑网格：smooth 模型.glb 输出.tri --n 全高格数（和转体素时同一个数，大小才一样）[--yaw -90] [--dx 格] [--dz 格]
+// .tri：'TRI1'、Int32 顶点数、Int32 三角数、顶点 float3（米）、索引 UInt32×3、每个三角 UInt32×4（三个顶点的法线，八面体压缩；颜色 rgb）
+typealias V3 = SIMD3<Float>; typealias V2 = SIMD2<Float>
+var A = Array(CommandLine.arguments.dropFirst()); func opt(_ k: String) -> String? { guard let i = A.firstIndex(of: k), i+1 < A.count else { return nil }; let v = A[i+1]; A.removeSubrange(i...i+1); return v }
+let NH = Float(opt("--n") ?? "320")!, YAW = Float(opt("--yaw") ?? "-90")!, DX = Float(opt("--dx") ?? "0")!, DZ = Float(opt("--dz") ?? "0")!, CELL: Float = 0.00425
+let d = try! Data(contentsOf: URL(fileURLWithPath: A[0]),options: .mappedIfSafe); func u32(_ o: Int) -> Int { Int(d.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: o,as: UInt32.self) }) }
+let jl = u32(12), J = try! JSONSerialization.jsonObject(with: d.subdata(in: 20..<(20+jl))) as! [String: Any], BO = 20+jl+8; func arr(_ k: String) -> [[String: Any]] { J[k] as? [[String: Any]] ?? [] }
+let acc = arr("accessors"), bv = arr("bufferViews"), pr = (arr("meshes")[0]["primitives"] as! [[String: Any]])[0], at = pr["attributes"] as! [String: Int]
+func view(_ a: Int) -> (o: Int,s: Int,n: Int,t: Int) { let q = acc[a], v = bv[q["bufferView"] as! Int], ct = q["componentType"] as! Int; let nc = ["SCALAR": 1,"VEC2": 2,"VEC3": 3,"VEC4": 4][q["type"] as! String]!, cs = [5121: 1,5123: 2,5125: 4,5126: 4][ct]!; return (BO+(v["byteOffset"] as? Int ?? 0)+(q["byteOffset"] as? Int ?? 0),v["byteStride"] as? Int ?? nc*cs,q["count"] as! Int,ct) }
+let bt = ((arr("materials")[pr["material"] as! Int]["pbrMetallicRoughness"] as! [String: Any])["baseColorTexture"] as! [String: Any])["index"] as! Int, im = arr("images")[arr("textures")[bt]["source"] as! Int], ib = bv[im["bufferView"] as! Int], io = BO+(ib["byteOffset"] as? Int ?? 0)
+let cg = CGImageSourceCreateImageAtIndex(CGImageSourceCreateWithData(d.subdata(in: io..<(io+(ib["byteLength"] as! Int))) as CFData,nil)!,0,nil)!; let W = cg.width, H = cg.height
+let px = UnsafeMutablePointer<UInt8>.allocate(capacity: W*H*4); CGContext(data: px,width: W,height: H,bitsPerComponent: 8,bytesPerRow: W*4,space: CGColorSpace(name: CGColorSpace.sRGB)!,bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!.draw(cg,in: CGRect(x: 0,y: 0,width: W,height: H))
+let p = view(at["POSITION"]!), n = view(at["NORMAL"]!), t = view(at["TEXCOORD_0"]!), x = view(pr["indices"] as! Int); let ca = cos(YAW * .pi/180), sa = sin(YAW * .pi/180); func rot(_ v: V3) -> V3 { V3(v.x*ca+v.z*sa,v.y,-v.x*sa+v.z*ca) }
+let bytes = (d as NSData).bytes; func f3(_ a: (o: Int,s: Int,n: Int,t: Int),_ i: Int) -> V3 { let q = (bytes+a.o+i*a.s).loadUnaligned(as: (Float,Float,Float).self); return rot(V3(q.0,q.1,q.2)) }; func uv(_ i: Int) -> V2 { (bytes+t.o+i*t.s).loadUnaligned(as: V2.self) }; func ix(_ i: Int) -> Int { x.t == 5123 ? Int((bytes+x.o+i*x.s).loadUnaligned(as: UInt16.self)) : Int((bytes+x.o+i*x.s).loadUnaligned(as: UInt32.self)) }
+var lo = V3(repeating: 1e9), hi = V3(repeating: -1e9); for i in 0..<p.n { let v = f3(p,i); lo = simd_min(lo,v); hi = simd_max(hi,v) }; let k = NH/(hi.y-lo.y)*CELL, org = V3((lo.x+hi.x)/2,lo.y,(lo.z+hi.z)/2), sh = V3(DX,0,DZ)*CELL
+func enc(_ a: V3) -> UInt32 { let q = a/(abs(a.x)+abs(a.y)+abs(a.z)+1e-12); var o = V2(q.x,q.y); if q.z < 0 { let sx: Float = q.x >= 0 ? 1 : -1, sy: Float = q.y >= 0 ? 1 : -1; o = V2((1-abs(q.y))*sx,(1-abs(q.x))*sy) }; let a0 = UInt32((o.x*0.5+0.5)*65535+0.5), b0 = UInt32((o.y*0.5+0.5)*65535+0.5); return a0|(b0<<16) }
+var ln = [Float](repeating: 0,count: 256); for i in 0..<256 { let v = Float(i)/255; ln[i] = v <= 0.04045 ? v/12.92 : pow((v+0.055)/1.055,2.4) }; func gm(_ v: Float) -> UInt32 { let g: Float = v <= 0.0031308 ? v*12.92 : 1.055*pow(v,1/2.4)-0.055; return UInt32(max(0,min(255,g*255+0.5))) }
+func tex(_ c: V2) -> V3 { let a = min(W-1,max(0,Int((c.x-floor(c.x))*Float(W)))), b = min(H-1,max(0,Int((c.y-floor(c.y))*Float(H)))); let o = (b*W+a)*4; return V3(ln[Int(px[o])],ln[Int(px[o+1])],ln[Int(px[o+2])]) }
+let T = x.n/3; let P = UnsafeMutablePointer<Float>.allocate(capacity: p.n*3), I = UnsafeMutablePointer<UInt32>.allocate(capacity: T*3), F = UnsafeMutablePointer<SIMD4<UInt32>>.allocate(capacity: T); let nt = 64
+DispatchQueue.concurrentPerform(iterations: nt) { c in for i in p.n*c/nt..<p.n*(c+1)/nt { let v = (f3(p,i)-org)*k+sh; P[i*3] = v.x; P[i*3+1] = v.y; P[i*3+2] = v.z }
+  for i in T*c/nt..<T*(c+1)/nt { let a = ix(i*3), b = ix(i*3+1), g = ix(i*3+2); I[i*3] = UInt32(a); I[i*3+1] = UInt32(b); I[i*3+2] = UInt32(g); let ua = uv(a), ub = uv(b), ug = uv(g); let m: V2 = (ua+ub+ug)/3; var q: V3 = tex(m)*2; q += tex((m+ua)*0.5); q += tex((m+ub)*0.5); q += tex((m+ug)*0.5); q /= 5; let rgb: UInt32 = gm(q.x)|(gm(q.y)<<8)|(gm(q.z)<<16); F[i] = SIMD4<UInt32>(enc(f3(n,a)),enc(f3(n,b)),enc(f3(n,g)),rgb) } }
+var o = Data("TRI1".utf8); for v in [Int32(p.n),Int32(T)] { withUnsafeBytes(of: v) { o.append(contentsOf: $0) } }; o.append(UnsafeBufferPointer(start: P,count: p.n*3)); o.append(UnsafeBufferPointer(start: I,count: T*3)); o.append(UnsafeBufferPointer(start: F,count: T)); try! o.write(to: URL(fileURLWithPath: A[1])); print(A[1],p.n,T,W,H,(hi-lo)*k)

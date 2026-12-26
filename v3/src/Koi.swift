@@ -1,0 +1,29 @@
+import Foundation
+import simd
+/// 鱼身网格：Blender 雕刻后导出（blender/koi.py）。x 头→尾 0…1.05，y 侧向，z 朝上，单位为体长
+struct KoiRest { var p: [V3] = [], n: [V3] = [], t: [UInt32] = []
+  static let body: KoiRest = { let d = try! Data(contentsOf: URL(fileURLWithPath: FileManager.default.currentDirectoryPath + "/data/koi_body.bin")); return d.withUnsafeBytes { b in let nv = Int(b.loadUnaligned(fromByteOffset: 0, as: UInt32.self)), nt = Int(b.loadUnaligned(fromByteOffset: 4, as: UInt32.self)); var r = KoiRest(); func f(_ o: Int) -> Float { b.loadUnaligned(fromByteOffset: o, as: Float.self) }; for i in 0..<nv { let o = 8+i*24; r.p.append(V3(f(o),f(o+4),f(o+8))); r.n.append(V3(f(o+12),f(o+16),f(o+20))) }; for i in 0..<nt*3 { r.t.append(b.loadUnaligned(fromByteOffset: 8+nv*24+i*4, as: UInt32.self)) }; return r } }() }
+/// 光鲤：脊线沿自己游过的路径弯曲。uv.x 以整数段区分部位：0 身 1 背鳍 2 扇形鳍与尾 3 眼 4 须
+func koiMesh(_ spine: (Float) -> (V3, V3, V3), _ L: Float, _ t: Float) -> Mesh { // spine(s): s∈[0,1.6] 头→尾，返回 位置、前向、上向
+  let m = Mesh(); typealias F = (V3,V3,V3,V3); func raw(_ s: Float) -> F { let (p,f,u0) = spine(s); let r = normalize(cross(f,u0)), u = cross(r,f); let a = L*(0.016*(1-clamp(s/0.3)) + 0.125*pow(clamp((s-0.18)/0.9),1.35))*(1+0.45*max(0,s-1)); let ph = t*5.0 - s*5.2; return (p + r*(a*sin(ph)), f, u, r) }
+  let N = 180; let tb = (0...N).map { raw(Float($0)/Float(N)*1.62) }
+  func at(_ s: Float) -> F { let x = clamp(s/1.62)*Float(N); let i = min(N-1, Int(x)), w = x-Float(i); let a = tb[i], b = tb[i+1]; let p = a.0+(b.0-a.0)*w; let g = normalize(a.0-b.0), up = a.2+(b.2-a.2)*w; let r = normalize(cross(g,up)); return (p, g, cross(r,g), r) }
+  let R = KoiRest.body; m.vtx.reserveCapacity(R.p.count+4000)
+  for i in 0..<R.p.count { let q = R.p[i], n = R.n[i]; let (p,f,u,r) = at(max(0,q.x)); let P = p + r*(q.y*L) + u*(q.z*L), Q = normalize(f*(-n.x) + r*n.y + u*n.z); var a = atan2(q.y, q.z)/(2 * .pi); if a < 0 { a += 1 }; _ = m.vert(P, Q, V2(min(0.9999,max(0,q.x/1.0501)), a)) }
+  for k in stride(from: 0, to: R.t.count, by: 3) { m.tri(R.t[k],R.t[k+1],R.t[k+2],.silk) }
+  func sheet(_ nu: Int,_ nv: Int,_ part: Float,_ f: (Float,Float) -> V3) { let s0 = m.vtx.count; m.surf(nu, nv, .silk, uvS: V2(1,1), f); for i in s0..<m.vtx.count { m.vtx[i].u = m.vtx[i].u*0.98 + 0.01 + part } }
+  func top(_ s: Float) -> Float { let a: [(Float,Float)] = [(0,0.004),(0.08,0.057),(0.20,0.094),(0.28,0.107),(0.38,0.112),(0.50,0.102),(0.62,0.083),(0.74,0.061),(0.86,0.045),(1.0,0.03)]; for i in 0..<a.count-1 where s <= a[i+1].0 { return mix(a[i].1,a[i+1].1,(s-a[i].0)/(a[i+1].0-a[i].0)) }; return 0.03 }
+  // 背鳍：前高后低，末端向后飘
+  sheet(26,7,1) { u, v in let s = 0.35 + 0.37*u; let (p,f,up,r) = at(s); let H = L*0.108*ss(-0.02,0.13,u)*(1-0.66*pow(u,0.75)); let q = v*v; return p + up*(L*(top(s)-0.012) + H*v) - f*(H*0.62*v*(0.35+0.65*v)) + r*(sin(t*3.6-u*4.2)*0.020*L*q) }
+  // 扇形鳍：u 沿鳍条，v 横跨；杯形弯曲、末端圆，侧看也有厚度
+  func fan(_ s0: Float,_ sg: Float,_ y0: Float,_ z0: Float,_ len: Float,_ a0: Float,_ a1: Float,_ out: Float,_ drop: Float,_ ph: Float) { sheet(16,12,2) { u, v in let (p,f,up,r) = at(s0 + 0.030*v); let fl = sin(t*2.7+ph)*0.30; let S = normalize(r*(sg*out) - up*(drop - fl)); let N = normalize(cross(S,f)); let a = a0+(a1-a0)*v; let ln = len*L*(1-0.42*pow(abs(v-0.36)*1.45,2.2)); let d = S*cos(a) - f*sin(a); let bow = sin(.pi*v)*0.16*u - 0.20*u*u + sin(t*2.7+ph-u*2.4)*0.07*u; return p + r*(sg*y0*L) + up*(z0*L) + d*(ln*u) + N*(sg*bow*len*L) } }
+  for sg in [Float(-1),1] { fan(0.225,sg,0.050,-0.046,0.205,0.10,1.18,0.92,0.42,sg*0.5); fan(0.520,sg,0.030,-0.078,0.120,0.40,1.25,0.62,0.78,1.4+sg*0.4) }
+  fan(0.735,1,0,-0.046,0.110,0.55,1.30,0.02,1,2.2)
+  // 尾：一整张扇面，叉形，根部收进尾柄；上下两叶相位错开，永远有侧向展开
+  sheet(30,28,2) { u, v in let w = v*2-1, aw = abs(w); let an = w*0.74*(0.62+0.38*u); let ln = 0.225 + 0.235*pow(aw,1.35) - 0.10*pow(max(0,aw-0.80)/0.20,2); let q = u*ln; let (p,_,up,r) = at(0.925 + q*cos(an)); let h = 0.030*w*(1-u) + q*sin(an)*1.02; let sw = 0.115*w*sin(t*1.9)*u + 0.060*cos(.pi*w)*u + 0.050*sin(t*4.4 - u*4.6 + w*1.5)*u; return p + up*(h*L) + r*(sw*L) }
+  // 眼
+  for sg in [Float(-1),1] { let (p,f,up,r) = at(0.083); let c = p + up*(0.0150*L) + r*(sg*0.0488*L), ax = normalize(r*sg + up*0.10 + f*0.12), e1 = normalize(cross(ax,up)), e2 = cross(e1,ax); let R = 0.0130*L; let s0 = m.vtx.count; m.surf(20, 14, .silk, uvS: V2(1,1)) { u, v in let a = u*2 * .pi, b = v * .pi*0.62; return c + (ax*(cos(b)*0.80) + (e1*cos(a)+e2*sin(a))*sin(b))*R }; for i in s0..<m.vtx.count { let q = V3(m.vtx[i].px,m.vtx[i].py,m.vtx[i].pz); let n = normalize(q-c); m.vtx[i].nx = n.x; m.vtx[i].ny = n.y; m.vtx[i].nz = n.z; m.vtx[i].u = m.vtx[i].u*0.9+3.05 } }
+  // 两对须：口角一对、上唇一对，短而后掠
+  for sg in [Float(-1),1] { for (s0,y0,z0,len,ou) in [(Float(0.031),Float(0.034),Float(-0.0225),Float(0.052),Float(0.50)),(0.020,0.019,-0.004,0.026,0.42)] { let (p,f,up,r) = at(s0); let b = p + r*(sg*y0*L) + up*(z0*L); let pts = (0...8).map { i -> V3 in let u = Float(i)/8; return b + (r*(sg*ou*(1-0.4*u)) - f*(0.25+0.65*u) - up*(0.55-0.35*u+0.12*sin(t*3+u*2+sg)))*(len*L*u) }; let s1 = m.vtx.count; m.limb(pts, 0.0030*L, 0.0007*L, .silk, seg: 6); for i in s1..<m.vtx.count { m.vtx[i].u = 4.5; m.vtx[i].v = 0.5 } } }
+  return m }
+struct Spline { var k: [(Float, V3)]; func at(_ t: Float) -> V3 { let n = k.count; if t <= k[0].0 { return k[0].1 + (k[1].1-k[0].1)/(k[1].0-k[0].0)*(t-k[0].0) }; if t >= k[n-1].0 { return k[n-1].1 + (k[n-1].1-k[n-2].1)/(k[n-1].0-k[n-2].0)*(t-k[n-1].0) }; var i = 0; while i < n-2 && t > k[i+1].0 { i += 1 }; let p1 = k[i].1, p2 = k[i+1].1, h = k[i+1].0-k[i].0; let m1 = i > 0 ? (p2-k[i-1].1)/(k[i+1].0-k[i-1].0) : (p2-p1)/h; let m2 = i < n-2 ? (k[i+2].1-p1)/(k[i+2].0-k[i].0) : (p2-p1)/h; let u = (t-k[i].0)/h, u2 = u*u, u3 = u2*u; let a: V3 = p1*(2*u3-3*u2+1) + m1*(h*(u3-2*u2+u)); let b: V3 = p2*(-2*u3+3*u2) + m2*(h*(u3-u2)); return a + b } }

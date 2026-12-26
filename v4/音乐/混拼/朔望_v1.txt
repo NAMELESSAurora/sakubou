@@ -1,0 +1,36 @@
+# 《朔望》混拼 第一版：160 BPM，一小节 1.5 秒，共 77 小节 115.5 秒（最后几秒留白）
+bpm 160
+src A ../音乐/A_candy_shrine/candy_shrine.mp3 160 0.070 0
+src B ../音乐/B_shogun_meltdown/shogun_meltdown.mp3 160 0.250 -1
+src C ../音乐/C_paper_moon_rushing/paper_moon_rushing.mp3 172 0.110 0 606
+
+# 0–8 序：画卷、雨、独筝（归月的旋律先说一遍）
+cut 0 C 0 8 in=0.02 out=1 db=2
+# 8–16 雨巷：三味线切片的钩子
+cut 8 A 8 8 in=0.02 out=0.5
+cut 12 B 1 4 in=8 out=2 db=-15 hp=500
+# 16–24 光竹：筝的上行琶音
+cut 16 C 16 8 in=0.02 out=1 db=0
+# 24–28 蓄：太鼓滚奏，酸线一小节、半小节、一拍地越切越碎
+cut 24 A 24 4 in=0.25 out=0.02
+cut 24 B 17 2 in=4 out=0.02 db=-14 hp=700 loop=1
+cut 26 B 17 1 in=0.02 out=0.02 db=-11 hp=600 loop=0.5
+cut 27 B 17 0.5 in=0.02 out=0.02 db=-9 hp=500 loop=0.25
+cut 27.5 B 17 0.25 in=0.02 out=0.02 db=-8 hp=400 loop=0.125
+mute 27 3 1
+# 28–40 炸一：神狐。酸线、太鼓
+cut 28 B 17 8 in=0.02 out=0.02 db=1.5
+cut 36 B 25 4 in=0.02 out=0.25 db=1.5
+cut 36 A 36 4 in=0.02 out=0.25 db=-9 hp=900
+# 40–48 静：金阁，尺八
+cut 40 C 40 8 in=0.02 out=0.5 db=1
+# 48–50 一记重击，空两小节：卷轴开始滚
+cut 48 A 48 2 in=0.02 out=0.02 db=-0.7
+# 50–58 炸二：城升起来
+cut 50 A 50 8 in=0.02 out=0.02 db=-0.7
+# 58–66 再抬一层：三味线、筝、合成器一起唱主旋律
+cut 58 C 56 8 in=0.02 out=0.02 db=0
+cut 58 B 25 8 in=0.5 out=0.25 db=-13 hp=1200
+# 66–76 收：独筝把开头的旋律还回去，一声钟
+cut 66 C 64 10 in=0.02 out=1 db=1
+end 77

@@ -1,0 +1,13 @@
+import Foundation
+import simd
+setvbuf(stdout,nil,_IONBF,0)
+let root = CommandLine.arguments[1]; let args = Array(CommandLine.arguments.dropFirst(2)); let VX = root+"/../底模/vx/"
+func opt(_ k: String,_ d: String) -> String { args.firstIndex(of: k).map { args[$0+1] } ?? d }
+let W = Int(opt("--w","1280"))!, H = Int(opt("--hh","\(W*9/16)"))!, outp = opt("--o","/tmp/x.jpg"); let scn = opt("--scene","yu")
+let S = scn == "umi" ? sceneUmi() : scn == "obj" ? sceneObj(opt("--v","yu_2")) : sceneYu(scn == "yuw")
+let R = Renderer(W,H,root,scale: Float(opt("--scale","1"))!); R.spp = Int(opt("--spp","1"))!; R.bounces = Int(opt("--b","3"))!; let t0 = Date(); R.load(S.vox); print(String(format: "载入 %.1fs，%d 万面，显存 %d MB",Date().timeIntervalSince(t0),S.vox.reduce(0) { $0+$1.q.count }/10000,R.dev.currentAllocatedSize/1_000_000))
+var lk = S.look; if let i = args.firstIndex(of: "--set") { for kv in args[i+1].split(separator: ",") { let p = kv.split(separator: "="); let v = Float(p[1])!; switch p[0] { case "win": lk.win = v; case "e": lk.expo = v; case "fog": lk.fog = v; case "key": lk.keyI = v; case "steam": lk.steam = v; case "cast": lk.cast = v; case "bloom": lk.bloom = v; case "wspp": lk.wspp = Int(v); case "wave": lk.wave = v; case "swell": lk.swell = v; case "wscl": lk.wscl = v; case "caus": lk.caus = v; case "bank": lk.bank = v; default: die("没有 \(p[0])") } } }
+if let mv = args.firstIndex(of: "--mov") { // --mov 出片 起 止 fps
+  let a = Float(args[mv+2])!, b = Float(args[mv+3])!, fps = Float(args[mv+4])!; let m = Mov(args[mv+1],W,H,Int32(fps)); for i in 0..<14 { let t = a-Float(14-i)/fps*0.2; S.tune(t,&lk); let s = S.at(t); R.render(s.0,s.1,S.cam(t),lk,t: t) }; let n = Int((b-a)*fps); let t1 = Date(); for i in 0..<n { let t = a+Float(i)/fps; S.tune(t,&lk); let s = S.at(t); R.render(s.0,s.1,S.cam(t),lk,t: t); m.add(R.tx["out"]!) }; m.done(); print(String(format: "%d 帧 %.1fs → %@",n,Date().timeIntervalSince(t1),args[mv+1]))
+} else { for (k,ts) in opt("--t","0").split(separator: ",").enumerated() { let t = Float(ts)!; var cam = S.cam(t); if args.contains("--cam") { let c = opt("--cam","").split(separator: ",").map { Float($0.trimmingCharacters(in: .whitespaces))! }; cam = Cam(eye: V3(c[0],c[1],c[2]),at: V3(c[3],c[4],c[5]),fov: c[6]); cam.focus = c.count > 7 ? c[7] : length(cam.at-cam.eye); cam.ap = c.count > 8 ? c[8] : 0 }
+    let n = Int(opt("--n","32"))!; for i in 0..<n { let u = t-Float(n-1-i)/60; S.tune(u,&lk); let s = S.at(u); R.render(s.0,s.1,cam,lk,t: u,reset: i == 0) }; let o = outp.replacingOccurrences(of: ".jpg",with: k == 0 ? ".jpg" : "_\(k).jpg"); R.save(o); print(String(format: "%.0f ms/帧，灯 %d → %@",R.ms,R.ltTotal,o)) } }
