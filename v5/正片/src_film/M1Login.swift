@@ -41,7 +41,7 @@ let skHit: Float = 1.30
 /// 流星砸中电线杆竹。t 是这一段自己的秒数，skHit 那一刻砸中
 func strikeAt(_ t: Float) -> (Fr,Env) { var f = Fr(), e = Env(); f.t = t+3; glyKeys = glyP.keys.sorted(); (f.vs,f.vm) = ruler(0,CS,[]); let O = plO; func Q(_ x: Float,_ y: Float,_ z: Float) -> V3 { O+V3(x,y,z) }; var v: [Ins] = []; let s = t-skHit; let sp = max(0,s); let T = Q(0,11.25,0), B = normalize(V3(17,25,-15))
   let cu = ss(0.2,3.6,t); let lk = ss(0.35,1.9,t); f.cam = Cam(mix(Q(3.4,1.05,16.6),Q(1.3,1.35,13.0),cu),mix(Q(6.2,16.5,-2),Q(0.2,7.1,0),lk),mix(62,58,cu)); if let c = skCam { f.cam = c }
-  for x in -4..<5 { for z in -7..<3 { let c = Q(Float(x)*8,0,Float(z)*8); f.add("@pla\(z == 0 ? 1 : abs(x*3+z*5)%3 == 1 ? 0 : 2)",vin(T4(c))) } }
+  for x in -4..<5 { for z in -7..<3 { let c = Q(Float(x)*8,0,Float(z)*8); f.add("@pla\(abs(x*3+z*5)%3 == 1 ? 0 : 2)",vin(T4(c))) } }
   // 砸中以后的亮度：两帧亮起来，慢慢退下去，留一口气
   let E = s < 0 ? 0 : ss(0,0.05,s)*(exp(-s/0.42)+0.30*exp(-s/2.6)); let V0: Float = 17
   // 每根杆子等光沿着线跑到了才亮

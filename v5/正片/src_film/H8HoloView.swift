@@ -28,7 +28,7 @@ func cityHolo(_ f: inout Fr,_ t: Float,_ i: Int) { if !cityOn { return }; let S 
   func at(_ x: Float,_ z: Float,_ y: Float) -> V3 { S.pt(x,z,y) }
   let j = min(3,Int(((t-Float(i))*10).rounded(.down)))
   /// 摆一张：p 脚下，H 高，光从它身前打到四周
-  func big(_ n: String,_ p: V3,_ H: Float,_ ex: Float,_ c: V3,_ w: Float,wy: Float? = nil,tilt: Float = 0.85,lift: Float = 0,hot: Float = 0,g: Float = 1.0) { holoKit([n]); f.holoAdd("h_"+n,standM(f,p,ex,tilt,H),H,f.t,gain: g,wy: wy,dot: 1.5,lift: lift,hot: hot); f.lamps.append(lmp(p+V3(0,H*0.55,0)+normalize(f.cam.p-p)*(4+H*0.05),1+H*0.015,c,w)) }
+  func big(_ n: String,_ p: V3,_ H: Float,_ ex: Float,_ c: V3,_ w: Float,wy: Float? = nil,tilt: Float = 0.85,lift: Float = 0,hot: Float = 0,g: Float = 1.0) { holoKit([n]); f.holoAdd("h_"+n,standM(f,p,ex,tilt,H),H,f.t,gain: g,wy: wy,dot: 1.5,lift: lift,hot: hot); f.lamps.append(lmp(p+V3(0,H*0.55,0)+normalize(f.cam.p-p)*(4+H*0.05),1+H*0.015,holoG ? mix(c,holoC(f.t*0.08+p.x*0.01),0.22) : c,w*(holoG ? kn("hi_l",1.5) : 1))) }
   if i == 12 { big("ya",at(186,rvZ(186)-2,-34),96,0.06,V3(0.55,0.72,1.0),9e3) }
   if i == 7 { big("kg",at(210,rvZ(222),-62),150,-0.12,V3(1.0,0.66,0.60),9e3) }
   if i == 15 { big("ir_rain",at(168,rvZ(168)-49,-20),88,0.06,V3(0.50,0.74,1.0),8e3,lift: 0.45) }

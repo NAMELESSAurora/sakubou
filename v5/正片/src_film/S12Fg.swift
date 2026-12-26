@@ -82,7 +82,7 @@ func fgLantern(_ f: inout Fr,_ e: inout Env,_ w: Float) { if w < -0.30 || w > 1.
   G.lamp(&f,-1.6,1.2,1.6,V3(1.0,0.86,0.66),9); f.lamps.append(lmp(G.at(x,y,-S),0.5*S*G.h,V3(1.0,0.84,0.58),26*S*S*G.h*G.h)); G.rack(&f,&e,fgK(w,-0.3,-0.05,0.12,0.60)) }
 /// 月人的伞升到镜头跟前合上，再像两扇门一样往两边让开
 func fgKasa(_ f: inout Fr,_ e: inout Env,_ w: Float) { if w < -0.72 || w > 1.0 { return }; let G = Fg(f.cam,e,2.4), M = G.M; let rise = 1-shove(w+0.70,8.0); let o = shove(w-0.05,3.6)
-  for i in 0..<2 { let s: Float = i == 0 ? -1 : 1; let x = s*(0.90+4.6*o), y = -4.4*(i == 0 ? rise : 1-shove(w+0.63,8.0))+0.35*o; let r: Float = 2.40-0.35*o; f.add("@f_um",vin(M*T4(V3(x,y,i == 0 ? -0.55 : -1.05))*R4(s*1.05*shove(w-0.03,4.4),V3(0,1,0))*R4(0.10*s,V3(1,0,0))*R4(s*(0.55*w+1.6*o)+0.4*s,V3(0,0,1))*S1(r,r,r),i == 0 ? V3(1,1,1) : V3(0.90,0.88,1.0),1)) }
+  for i in 0..<2 { let s: Float = i == 0 ? -1 : 1; let x = s*(0.90+4.6*o), y = -4.4*(i == 0 ? rise : 1-shove(w+0.63,8.0))+0.35*o; let r: Float = (2.40-0.35*o)*(i == 0 ? 1 : 1.27); f.add("@f_um",vin(M*T4(V3(x,y,i == 0 ? -0.55 : -2.05))*R4(s*1.05*shove(w-0.03,4.4),V3(0,1,0))*R4(0.10*s,V3(1,0,0))*R4(s*(0.55*w+1.6*o)+0.4*s,V3(0,0,1))*S1(r,r,r),i == 0 ? V3(1,1,1) : V3(0.90,0.88,1.0),1)) }
   G.lamp(&f,-1.2,1.7,2.1,V3(0.92,0.90,1.0),26); G.lamp(&f,1.9,-0.8,1.6,V3(1.0,0.84,0.60),8); G.rack(&f,&e,fgK(w,-0.40,-0.10,0.06,0.42),-0.7) }
 /// 霓虹竹从镜头前擦过去
 func bamC(_ y: Float) -> V3 { let k = simd_clamp((y+2.6)/5.2,0,1); return k < 0.5 ? mix(V3(1.0,0.40,0.66),V3(0.62,0.38,1.0),k*2) : mix(V3(0.62,0.38,1.0),V3(0.26,0.72,1.0),k*2-1) }

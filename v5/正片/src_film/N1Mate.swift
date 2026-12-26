@@ -1,0 +1,25 @@
+import Foundation
+import simd
+// ───────── 查重影：一样东西的件数中途变了，渲染器就认不出哪件是上一帧的哪件，会拖出一帧重影 ─────────
+/// 逐帧走一镜，列出：一组里件数变过的；歌词纸片里编号错位、认成别人的
+func mateCheck(_ id: Int,_ f0: Int,_ f1: Int,_ fps: Float) { var P: [String:[Ins]] = [:]; var cnt: [String:(Int,Int,Int)] = [:], bad: [String:(Int,Int,Int)] = [:]
+  var ho: [String:(Int,Int,Int,Float,Int)] = [:] // 全息：头一帧、末一帧、帧数、最高占画面几成、那一帧
+  func seen(_ i: Int,_ f: Fr) { let c = f.cam, R = right(c), U = upv(c), th = tan(c.fov*PI/360); func scr(_ p: V3) -> (V2,Float) { let d = p-c.p, z = dot(d,c.f); return (V2(dot(d,R)/(max(z,0.01)*th*16/9),dot(d,U)/(max(z,0.01)*th)),z) }; for (n,h) in f.holo where h.c.y < 0.5 && h.a.y*h.a.z > 0.15 { let a = scr(h.m[3].xyz3), b = scr((h.m*V4(0,h.a.w,0,1)).xyz3); if min(a.1,b.1) < 0.3 { continue }; let m = (a.0+b.0)*0.5; if abs(m.x) > 1.05 || abs(m.y) > 1.4 { continue }; let H = length(V2((a.0.x-b.0.x)*16/9,a.0.y-b.0.y))/2; if H < 0.04 { continue }; let o = ho[n] ?? (i,i,0,0,i); ho[n] = (o.0,i,o.2+1,max(o.3,H),H > o.3 ? i : o.4) } }
+  func pos(_ x: Ins) -> (V3,V3) { (V3(x.m[3].x,x.m[3].y,x.m[3].z),V3(x.m[0].x,x.m[0].y,x.m[0].z)) }
+  func tag(_ k: String) -> String { var s = Substring(k); while let c = s.last, c.isNumber { s = s.dropLast() }; return String(s) }
+  var pl: [(V3,Float,V3)] = [], pf: Fr? = nil; let ld = ProcessInfo.processInfo.environment["LMPD"] != nil // LMPD=1：前后两帧的灯和大件逐个对账
+  for i in f0..<f1 { autoreleasepool { let f = demoAt(Float(i)/fps).0; seen(i,f); if ld { lampDiff(i,pl,pf,f); pl = f.lamps+f.hlp; pf = f }; let D = f.dyn; if i > f0 { for (k,a) in D { guard let b = P[k] else { continue }; if a.count != b.count { let o = cnt[k] ?? (0,i,0); cnt[k] = (o.0+1,o.1,max(o.2,a.count)) } }
+      var G: [String:[String]] = [:]; for k in D.keys where k.hasPrefix("gly#") { G[tag(k),default: []].append(k) }
+      for (g,ks) in G { var n = 0; let old = P.keys.filter { tag($0) == g }; if old.isEmpty { continue }; for k in ks { guard let a = D[k]?.first, let b = P[k]?.first else { continue }; let (p,e) = pos(a), (q,_) = pos(b); let d = length(p-q), L = max(0.02,length(e)); if d < 0.3*L { continue }; if old.contains(where: { j in j != k && P[j]!.first.map { length(pos($0).0-p) < 0.25*d && $0.ext.x == a.ext.x } ?? false }) { n += 1 } }; if n > 0 { let o = bad[g] ?? (0,i,0); bad[g] = (o.0+1,o.1,max(o.2,n)) } } }; P = D } }
+  print("镜 \(id)：\(f1-f0) 帧"); for (k,v) in ho.sorted(by: { $0.value.0 < $1.value.0 }) { print(String(format: "  全息 %@ %d–%d（%d 帧），最大 %.0f%% 画高，在 %d（%.2f 秒）",k,v.0,v.1,v.2,v.3*100,v.4,Float(v.4)/fps)) }; for (k,v) in bad.sorted(by: { $0.key < $1.key }) { print("  错位 \(k) \(v.0) 帧，头一次在 \(v.1)，一次最多 \(v.2) 片") }; for (k,v) in cnt.sorted(by: { $0.key < $1.key }) { print("  件数变 \(k) \(v.0) 帧，头一次在 \(v.1)，最多 \(v.2) 件") }; fflush(stdout) }
+
+/// 前后两帧对账：哪盏灯突然没了、冒出来、亮度猛变；哪个大件突然换了位置；主光和曝光有没有跳
+func lampDiff(_ i: Int,_ pl: [(V3,Float,V3)],_ pf: Fr?,_ f: Fr) { guard let q = pf else { return }; let nl = f.lamps+f.hlp
+  func pw(_ l: (V3,Float,V3)) -> Float { (l.2.x+l.2.y+l.2.z)*l.1*l.1 }; func s(_ v: V3) -> String { String(format: "(%.1f %.1f %.1f)",v.x,v.y,v.z) }
+  func near(_ l: (V3,Float,V3),_ L: [(V3,Float,V3)]) -> Float { var b: Float = 0, d: Float = 2.5; for o in L { let e = length(o.0-l.0); if e < d { d = e; b = pw(o) } }; return b }
+  for l in pl { let a = pw(l), b = near(l,nl); if a > 1 && b < a*0.7 { print("\(i) 灯变暗 \(s(l.0)) r\(l.1) \(a) → \(b) 色\(s(l.2/max(1e-6,l.2.max())))") } }
+  for l in nl { let a = pw(l), b = near(l,pl); if a > 1 && b < a*0.7 { print("\(i) 灯变亮 \(s(l.0)) r\(l.1) \(b) → \(a) 色\(s(l.2/max(1e-6,l.2.max())))") } }
+  if pl.count != nl.count { print("\(i) 灯数 \(pl.count) → \(nl.count)") }
+  if length(f.keyc-q.keyc) > 0.02 || length(f.key-q.key) > 0.02 || abs(f.ex-q.ex) > 0.02 { print("\(i) 主光或曝光变了 \(q.keyc) \(f.keyc) \(q.ex) \(f.ex)") }
+  for (k,a) in f.dyn { let b = q.dyn[k] ?? []; if a.count != b.count { print("\(i) 件数 \(k) \(b.count) → \(a.count)"); continue }; var n = 0, w = 0; for j in 0..<a.count where length(a[j].m[3].xyz3-b[j].m[3].xyz3) > 5 { n += 1; w = j }; if n > 0 { print("\(i) 跳位 \(k) \(n) 件，如 \(s(b[w].m[3].xyz3)) → \(s(a[w].m[3].xyz3))") } }
+  for k in q.dyn.keys where f.dyn[k] == nil { print("\(i) 没了 \(k)") } }

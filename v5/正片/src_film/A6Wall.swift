@@ -41,6 +41,14 @@ func wlBuild() { miniKit(); tKit((0..<10).map { "@mc\($0)" }); treeKit(); lampKi
   // 木台上正着立的一排：紧贴竹壁，灯从背后过来，投出去就是天际线
   for (n,da) in [("@mc5",Float(0.74)),("@mc3",Float(0.41)),("@mtt0",Float(0.575)),("@mc7",Float(1.06)),("@mc4",Float(1.34)),("@mc0",Float(1.62)),("@mc1",Float(-0.44)),("@mtt1",Float(-0.665)),("@mc6",Float(-0.86)),("@mc8",Float(-1.17)),("@mc2",Float(-1.45)),("@mc9",Float(-1.74))] { let c = wP(7.15,da,wLg+0.02); let o = normalize(V3(c.x,0,c.z)); blk.append((n,wA+da,wLg,M4(V4(cross(V3(0,1,0),o),0),V4(0,1,0,0),V4(o,0),V4(c,1))*R4(["@mc0","@mc1","@mc2","@mc4","@mc6"].contains(n) ? PI/2 : 0,V3(0,1,0)),da > 0 ? 1 : -1)) }
   blk = blk.filter { $0.y > wW && $0.y < wW+DL }+blk.filter { !($0.y > wW && $0.y < wW+DL) } // 先摆这一节里的，后来补上的排在后面，编号不乱
+  // 楼是冲着筒心长的，越往里越挤：檐口那一圈的弧长不够，两栋的飞檐就咬在一起（213 往下看最明显）。上下几节里排不开的拿掉，中间这一节不动
+  do { var kept: [Int] = [], out = Set<Int>(); func hw(_ n: String) -> (Float,Float) { mcH[n] ?? (1.4,2) }
+    for (i,b) in blk.enumerated() where !(b.y > wW && b.y < wW+DL) && b.n != "@mlp" { if b.n == "@mtr" { continue }; let (w,h) = hw(b.n); var bad = false
+      for k in kept { let q = blk[k]; if abs(q.y-b.y) > 2.6 { continue }; let (w2,h2) = hw(q.n); if abs(wrapA(q.a-b.a))*(8.9-0.72*min(min(h,h2),6.5)) < (w+w2)*0.90 { bad = true; break } }
+      if !bad { for q in blk where q.n == "@mtr" && abs(q.y-b.y) < 1.4+w { if abs(wrapA(q.a-b.a))*(8.9-1.6) < w*0.9+1.7 { bad = true; break } } }
+      if bad { out.insert(i) } else { kept.append(i) } }
+    if ProcessInfo.processInfo.environment["BLKDBG"] != nil { print("筒里的楼 留",kept.count,"拿掉",out.count,mcH.filter { $0.key.hasPrefix("@mc") || $0.key.hasPrefix("@mt") }) }
+    blk = blk.enumerated().filter { !out.contains($0.offset) }.map { $0.element } }
   // 我们进来的这一面：从外面看不见，等镜头进了筒里才摆出来，免得转过身来一片空墙
   wlLp = []; for k in 0..<18 { for q in 0..<9 { let a = (Float(q)+0.5*Float(k%2))/9*2*PI; wlLp.append((wP(8.0,a,wW+2.3+4.6*Float(k)),q%3 == 0 ? V3(1.0,0.70,0.46) : q%3 == 1 ? V3(1.0,0.50,0.46) : V3(1.0,0.58,0.40))) } }
   let had = blk; var h = RNG(88); y = wW+2.4; while y < wW+DL-2.2 { if y > 25.4 && y < 32.6 { y += 0.4; continue }; for sd in [Float(-1),1] { var u: Float = 1.5+0.4*h.f(); while u < 12.4 { var n = low[Int(h.f()*5.99)]; if h.f() < 0.20 { n = "@mtt\(Int(h.f()*2.99))" }; if n == last { n = "@mc3" }; let w = min(mcH[n]!.0,1.95); let da = sd*(u+w)/8.9; u += 2*w+0.25+0.5*h.f(); var ok = true; for b in had { let dx = wrapA(b.a-wA-da)*8.9, dy = b.y-y; if abs(dx) < w+1.35 && abs(dy) < 2.5 { ok = false; break } }; if !ok { continue }; last = n; put(n,da,y,h.r(-0.10,0.10)); let e = blk.removeLast(); blkIn.append((e.n,e.m)) } }; y += 4.4 }
@@ -64,7 +72,7 @@ func wlAt(_ t: Float,_ f: inout Fr,_ e: inout Env) { if t < wlT0 { return }; let
   for K in ly6 { kanAdd(&f,K,t) }
   if !cut { f.add("@wal",vin(T4(V3(0,wW,0)))) } else { for k in 0..<Int(DL/0.5) { let y = wW+0.5*Float(k)+0.25; for s in 0..<2 { f.add("@w\(s)_\(k)",vin(T4(V3(0,0,0))*wHalf(s == 0 ? 1 : -1,y,t)*T4(V3(0,wW,0)))) } } }
   for sd in 0..<2 { let M = T4(V3(0,wLg,0)); f.add("@ldg\(sd)",vin(cut ? wHalf(sd == 0 ? 1 : -1,wLg,t)*M : M)) }
-  for b in blk { if t < 50.5 && (b.y < wW || b.y > wW+DL) { continue }; let inS = b.y > wW && b.y < wW+DL; f.add(b.n,vin(inS && cut ? wHalf(b.cut,b.y,t)*b.m : b.m)) }
+  if !mtOn { for b in blk { if t < 50.5 && (b.y < wW || b.y > wW+DL) { continue }; let inS = b.y > wW && b.y < wW+DL; f.add(b.n,vin(inS && cut ? wHalf(b.cut,b.y,t)*b.m : b.m)) } } /* 出抠像的时候不算楼：不然筒里靠我们这边的几栋会留在灯笼海前面 */
   if t > 50.5 { for k in [-1,1,2] { f.add("@lin",vin(T4(V3(0,wW+Float(k)*DL,0)))) } }; for k in 0..<3 { f.add("@rng",vin(T4(V3(0,wW+Float(k)*DL+(k == 0 ? 0.9 : 0),0)))) }; f.add("@far",vin(T4(V3(0,113,0))*S4(V3(1+0.85*ss(57.7,58.25,t),1,1+0.85*ss(57.7,58.25,t))),V3(1,1,1),0.42*ss(52,53.4,t)))
   let op = orbP(t), oy = op.y, oi = orbI(t); do { var o = vin(T4(op)*R4(t*0.4,V3(0,1,0)),V3(1,1,1),0.55*oi); o.ext.y = 2; f.add("@orb",o) }; f.lamps.append(lmp(op,2.6,V3(1,0.80,0.50),mix(200,760,ss(52.5,53.8,t))*oi))
   // 被拉断的纤维：先斜着绷住，断了弹回自己那一边，抖几下

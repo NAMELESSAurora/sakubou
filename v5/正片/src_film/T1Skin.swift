@@ -76,7 +76,7 @@ extension Chibi {
       default: wadd(&a,BN.hip,1) }; return a }
     // ── 哪些相邻的格子连着 ──  0 不连 1 连 2 肩 3 脖子 4 发根 5 尾根
     let np = P.count; var KD = [Int](repeating: 0,count: np*np); for a in 0..<np { for b in 0..<np { let x = kd[a], y = kd[b], s = sd[a] == sd[b]; var r = 0; if a == b { r = 1 } else { let S = Set([x,y]); if S == ["_bd","_sk"] { r = 1 } else if S == ["_bd","_ua"] || S == ["_bd","_fa"] { r = 2 } else if s && (S == ["_ua","_fa"] || S == ["_fa","_ha"] || S == ["_th","_sh"] || S == ["_sh","_ft"]) { r = 1 } else if S == ["_hd","_bd"] { r = 3 } else if x == "_hd" && ["_lk","_bk"].contains(y) || y == "_hd" && ["_lk","_bk"].contains(x) { r = 1 } else if S == ["_hd","_tw"] { r = 4 } else if S == ["_hd","_pt"] { r = 0 } else if S == ["_sk","_tl"] { r = 5 } }; KD[a*np+b] = r } }
-    let shR: Float = tex ? 9.5 : 6
+    let shR: Float = tex ? 9.5 : 8
     @inline(__always) func weld(_ a: UInt8,_ b: UInt8,_ u: V3) -> Bool { if a == b { return true }; switch KD[(Int(a)-1)*np+Int(b)-1] { case 0: return false; case 1: return true; case 2: return length(V3(abs(u.x),u.y,u.z)-R.sh) < shR; case 3: return length(V2(u.x,u.z-R.neck.z)) < 9.5; case 4: return u.y > 103; default: return length(u-tail) < 7 } }
     let dl = [1,-1,nx,-nx,nxy,-nxy]; var lv = [UInt8](repeating: 0,count: T) // 1 外皮，2 紧挨着的一层
     lv.withUnsafeMutableBufferPointer { L in let l = L.baseAddress!; lab.withUnsafeBufferPointer { lab in DispatchQueue.concurrentPerform(iterations: n.z-2) { zz in let z = zz+1; for y in 1..<n.y-1 { for x in 1..<nx-1 { let k = x+nx*(y+n.y*z); if lab[k] == 0 { continue }; let u = U(I3(x,y,z) &+ o); for d in dl { let b = lab[k+d]; if b == 0 || !weld(lab[k],b,u) { l[k] = 1; break } } } } } } }

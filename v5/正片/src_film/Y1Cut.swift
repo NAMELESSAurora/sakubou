@@ -7,7 +7,7 @@ let cutBg: [Int:(Float) -> Float] = [52: { 0.3*$0 }]
 nonisolated(unsafe) var shotOnly: Int? = ProcessInfo.processInfo.environment["SHOT"].flatMap { Int($0) }
 /// 各镜的起点（秒），给渲染器断开历史用
 func sbCuts() -> [Float] { shotOnly != nil ? [] : cut9.map { $0.1 } }
-func cutAt(_ t: Float) -> (Fr,Env) { var k = 0; if let s = shotOnly { k = cut9.firstIndex { $0.0 == s }! } else { while k+1 < cut9.count && t >= cut9[k+1].1-0.0008 { k += 1 } }; let (id,a) = cut9[k]; let u = shotOnly != nil ? t-a : max(0,t-a); actA0 = a; sbNow = id; var (f,e) = sbGo(id,u); f.t = t; if cutL.isEmpty { cutLyr() }; for K in cutL[id] ?? [] where t > K.t-1.2 && t < K.out+2.4 { kanAdd(&f,lyrK(id,K,u),t) }; return (f,e) }
+func cutAt(_ t: Float) -> (Fr,Env) { var k = 0; if let s = shotOnly { k = cut9.firstIndex { $0.0 == s }! } else { while k+1 < cut9.count && t >= cut9[k+1].1-0.0008 { k += 1 } }; let (id,a) = cut9[k]; let u = shotOnly != nil ? t-a : max(0,t-a); actA0 = a; sbNow = id; var (f,e) = sbGo(id,u); f.t = t; if cutL.isEmpty { cutLyr() }; lyr13(); if let g = l13[id] { g(&f,&e,u,t); return (f,e) }; for K in cutL[id] ?? [] where t > K.t-1.2 && t < K.out+2.4 { kanAdd(&f,lyrK(id,K,u),t) }; return (f,e) }
 /// 走到几成：k 正的先快后慢，负的先慢后快；两头都有速度，剪进剪出都在动
 func gE(_ u: Float,_ T: Float,_ k: Float) -> Float { abs(k) < 1e-3 ? u/T : (1-exp(-k*u/T))/(1-exp(-k)) }
 /// 这一刻有没有在唱字：张嘴 0，合嘴 1

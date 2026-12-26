@@ -34,6 +34,8 @@ func buildMeshes(_ E: Eng,_ dir: String) {
   add("jar2") { b in let kn: [(Float,Float)] = [(0,0.20),(0.03,0.215),(0.05,0.19),(0.08,0.20),(0.20,0.33),(0.36,0.445),(0.52,0.475),(0.66,0.43),(0.78,0.30),(0.845,0.195),(0.90,0.165),(0.95,0.185),(0.985,0.235),(1.0,0.232),(0.985,0.200),(0.93,0.14),(0.80,0.12)]; b.surf(128,150) { u,v in let x = v*Float(kn.count-1), i = min(kn.count-2,Int(x)), f = x-Float(i); let a = kn[max(0,i-1)], p = kn[i], q = kn[i+1], c = kn[min(kn.count-1,i+2)]; func cr(_ a: Float,_ b: Float,_ c: Float,_ d: Float) -> Float { b+0.5*f*(c-a+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a))) }; let r = cr(a.1,p.1,q.1,c.1), y = cr(a.0,p.0,q.0,c.0); return V3(cos(u*2*PI)*r,y,sin(u*2*PI)*r) } }
   add("jar") { b in lathe(b,48,[V2(0,0),V2(0.26,0),V2(0.30,0.06),V2(0.46,0.30),V2(0.50,0.52),V2(0.42,0.74),V2(0.22,0.86),V2(0.20,0.94),V2(0.27,1.0),V2(0.20,1.0),V2(0.14,0.90)]) }
   add("bell") { b in lathe(b,32,[V2(0,1),V2(0.2,0.98),V2(0.36,0.85),V2(0.42,0.5),V2(0.46,0.08),V2(0.5,0)]) }
+  // 圆池地上那两圈光：连续的圆管，不按体素填，斜着看也没有台阶
+  add("isr80") { b in tube(b,200,10,{ u in V3(cos(u*2*PI),0,sin(u*2*PI)) },{ _ in 0.0105 }) }; add("isr42") { b in tube(b,140,10,{ u in V3(cos(u*2*PI),0,sin(u*2*PI)) },{ _ in 0.0200 }) }
   add("ring") { b in tube(b,72,8,{ u in V3(cos(u*2*PI),0,sin(u*2*PI)) },{ _ in 0.025 }) }
   // 荣螺：螺旋往上收
   add("shell") { b in b.surf(160,110) { u,v in let a = u*2*PI; let r = pow(1-v,0.85)*(1+0.22*pow(0.5+0.5*cos(a+v*2*PI*6),2.0))*0.40+0.012; return V3(cos(a)*r,v,sin(a)*r) } }

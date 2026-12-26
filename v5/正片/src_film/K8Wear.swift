@@ -32,17 +32,20 @@ extension Chibi {
   static func liveBody(_ N: String,_ R: Rig,_ hem: Float) { let sy = R.sh.y, zc = R.sh.z+0.4, w = R.wst; let A: [(Float,Float)] = [(w-3,10.6),(w,10.2),(w+7,10.2),(sy-6,12.0),(sy-1,11.4),(sy+2,8.4),(sy+4.2,6.3),(sy+7,6.0),(sy+30,6.0)], D: [(Float,Float)] = [(w-3,8.6),(w,8.2),(w+7,8.4),(sy-7,9.0),(sy-1,7.0),(sy+3,6.0),(sy+7,5.9),(sy+30,5.9)]; let pv = V3(0,w,R.zC)
     // 带子：从 a 到 b 的一条斜线，前后都绕
     func band(_ u: V3,_ s: Float) -> Float { let a = V2(s*13,sy-3.6), b = V2(-s*7.5,w+3.0); let d = b-a, p = V2(u.x,u.y)-a; let t = simd_clamp(dot(p,d)/dot(d,d),0,1); return length(p-d*t) }
-    sculpt(N+"_bd",V3(-15,-3.5,-16),V3(15,R.neck.y+2.5-w,16)) { p in let u = p+pv; let hx = k1(A,u.y), hz = k1(D,u.y); let e = length(V2(u.x/hx,(u.z-zc)/hz)); let front = u.z > zc
+    // 肩：从颈根到肩头是一道缓坡（斜方肌接三角肌），和手臂根上的圆头相切。以前没有这道坡，露出来的肩头就是一颗球，抬手时更明显
+    let shD = normalize(R.el-R.sh); let yA = V3(3.9,sy+2.9,zc-0.4), yB = R.sh; func yoke(_ u: V3) -> Float { let v = V3(abs(u.x),u.y,u.z); if dot(v-R.sh,shD) > 0.9 { return 9 }; let d = yB-yA; let t = simd_clamp(dot(v-yA,d)/dot(d,d),0,1); return length(v-yA-d*t)-mix(3.5,3.74,t) }
+    func smn(_ a: Float,_ b: Float,_ k: Float) -> Float { let h = max(k-abs(a-b),0)/k; return min(a,b)-h*h*k*0.25 }
+    sculpt(N+"_bd",V3(-17.5,-3.5,-16),V3(17.5,R.neck.y+2.5-w,16)) { p in let u = p+pv; let hx = k1(A,u.y), hz = k1(D,u.y); let e = length(V2(u.x/hx,(u.z-zc)/hz)); let front = u.z > zc
       if u.y < w+5.6 { let q: Float = 1.17; if e > q { return front && abs(u.x) < 3.6 && u.y > w-1.2 && u.y < w+5.2 && e < q+0.12 ? (abs(u.x) > 2.7 || u.y > w+4.4 || u.y < w-0.4 ? V3(0.98,0.34,0.60) : V3(0.50,0.03,0.22)) : nil }; if u.y < w-2.6 { return nil }; let g = (u.y-w+2.6)/8.2; return abs(g-0.88) < 0.075 || abs(g-0.10) < 0.075 ? mag*0.55 : mag*(0.86+0.22*g) }
       if u.y < sy+1 { if band(u,-1) < 2.5 && e < 1.15 { return slate*(band(u,-1) > 1.9 ? 0.72 : 1) }; if band(u,1) < 2.5 && e < 1.11 { return blk*(band(u,1) > 1.9 ? 1.9 : 1) } }
-      if e > 1 { return nil }; if u.y > sy-8 && u.y < sy+3 && abs(u.x) > 7.7+0.16*(sy-u.y) { return skn }
+      if e > 1 { if u.y < sy-7 || smn((e-1)*min(hx,hz),yoke(u),3.2) > 0 { return nil } }; if u.y > sy-8 && abs(u.x) > 7.7+0.16*(sy-u.y) { return skn }
       if !front && abs(u.x)/3.4+abs(u.y-(sy-2.2))/5.4 < 1 { return skn }; if !front && abs(u.x)/4.4+abs(u.y-(sy-2.2))/6.9 < 1 { return topC*0.5 }
       if front { for (x0,y0,l) in [(Float(-2.2),sy-1.6,Float(5.6)),(2.2,sy-1.6,5.6)] { let v = (y0-u.y)/l; if v > 0 && v < 1 && abs(u.x-x0*(1-0.12*v)) < 1.15*(1-v)+0.10 { return V3(0.70,0.90,0.90) } } }
       return topC*(u.y > sy+4 ? 1.35 : 0.92+0.18*vn3(u*0.8)) }
     // 裙：很轻的白褶，往下张开；下摆一前一后有一点高低
     let nP: Float = 15; sculpt(N+"_sk",V3(-24,hem-w-2,-21),V3(24,0.8,21)) { p in let u = p+pv; let v = (w-u.y)/(w-hem); let th = atan2(u.x,u.z-zc); if v > 1+0.05*sin(th*2+0.7) { return nil }; let f = cos(th*nP+0.7*sin(th*3)); let rx = 9.7+(hem < 15 ? 10.8 : 12.0)*pow(max(0,v),0.82), rz = rx*mix(0.82,0.90,v); let e = length(V2(u.x/rx,(u.z-zc)/rz)); let o = 1+0.052*ss(0,0.35,v)*f; if e > o || e < o-1.7/rx { return nil }; if e < o-1.0/rx { return V3(0.66,0.58,0.70) }; let g = ss(-0.1,-0.95,f); return mix(skirtC,V3(0.70,0.62,0.78),g*0.75*ss(0,0.3,v)+0.10*v)*(v > 0.955 ? 0.86 : 1) }
     for (i,l) in ["l","r"].enumerated() { let s: Float = i == 0 ? 1 : -1; func mi(_ v: V3) -> V3 { V3(v.x*s,v.y,v.z) }; func box(_ a: V3,_ b: V3,_ r: Float) -> (V3,V3) { (simd_min(a,b)-V3(repeating: r),simd_max(a,b)+V3(repeating: r)) }
-      do { let b = mi(R.el-R.sh), L = length(b), d = b/L; let (lo,hi) = box(.zero,b,5.8); sculpt(N+"_ua"+l,lo,hi) { p in let (e,t) = seg(p,.zero,b); let h = dot(p,d); if h > 1.0 && h < 6.4 && e < 4.75 { return s > 0 ? blk*(h < 1.6 || h > 5.8 ? 1.9 : 1) : slate*(h < 1.6 || h > 5.8 ? 0.72 : 1) }; return e < 3.75-0.45*t ? skn : nil } }
+      do { let b = mi(R.el-R.sh), L = length(b), d = b/L; let (lo,hi) = box(.zero,b,5.8); sculpt(N+"_ua"+l,lo,hi) { p in let (e,t) = seg(p,.zero,b); let h = dot(p,d); if h > 1.0 && h < 6.4 && e < 4.05+0.45*ss(0.8,2.2,h)*ss(6.6,5.2,h) { return s > 0 ? blk*(h < 1.6 || h > 5.8 ? 1.9 : 1) : slate*(h < 1.6 || h > 5.8 ? 0.72 : 1) }; return e < 3.75-0.45*t ? skn : nil } }
       do { let b = mi(R.wr-R.el); let (lo,hi) = box(.zero,b,4); sculpt(N+"_fa"+l,lo,hi) { p in let (e,t) = seg(p,.zero,b); return e < 3.3-0.75*t ? skn : nil } }
       do { let b = mi(R.kn-R.hip); let (lo,hi) = box(.zero,b,5); sculpt(N+"_th"+l,lo,hi) { p in let (e,t) = seg(p,.zero,b); return e < 4.4-0.7*t ? skn : nil } }
       do { let b = mi(R.an-R.kn); let (lo,hi) = box(.zero,b,5); sculpt(N+"_sh"+l,lo,hi) { p in let (e,t) = seg(p,.zero,b); return e < 3.75-0.8*t ? skn : nil } }
