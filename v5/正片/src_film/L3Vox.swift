@@ -81,7 +81,7 @@ func lv203(_ f: inout Fr,_ e: inout Env,_ u: Float,_ t: Float) { let A = lcF(16)
     func at(_ u: Float) -> V3 { i > 7 || u > lift-0.3 && jj != nil ? lvFly(j,u) : lvWat(i,u) }
     let tA = i < 7 ? max(A[i].t-a0,-0.42+0.13*Float(i)) : i == 7 ? 4.35 : -9; let op = i < 8 ? spr(u-tA+0.10,12.5,0.74) : 1; let up = i > 7 ? 1 : ss(0,1.0,(u-lift)/1.45)
     // 漂在水上：一道浪从左往右推过去，相邻的灯一前一后跟着起伏；离水之前先沉一下
-    let wv = u*2.1-0.85*Float(i); let k = i > 7 ? 0 : 1-ss(0,0.5,(u-lift)/0.5); let kick = i < 8 ? 0.06*exp(-7*max(0,u-tA))*sin(9*max(0,u-tA)) : 0; let dip = i < 8 ? -0.15*exp(-pow((u-lift+0.02)/0.14,2)) : 0; let bob = (0.050*sin(wv)+0.016*sin(u*3.3-1.5*Float(i))-kick)*k+dip
+    let wv = u*2.1-0.85*Float(i); let k = i > 7 ? 0 : 1-ss(0,0.5,(u-lift)/0.5); let kick = i < 8 ? 0.06*exp(-7*max(0,u-tA))*sin(9*max(0,u-tA)) : 0; let dip = i < 8 ? -0.15*exp(-pow((u-lift+0.02)/0.14,2)) : 0; let bob = (0.050*sin(wv)+0.016*sin(u*3.3-1.5*Float(i))-kick)*k+dip+(i < 8 ? kn("lv_fl",0.085)*k : 0) /* 筏面原来正好跟水面一样高，一露一没，成了一把断开的梳子；抬出水面一截 */
     let P = at(u); let z = lvSz[j]; let s = jj == nil ? lvS0 : mix(z.1,z.2,ss(z.0,8,u))
     // 朝向：头一句正面对着 2.6 秒那一刻的镜头；唱完侧过去，圆窗里的月兔朝外；第二句唱到时再转，亮出背面的字，然后很慢地跟着转开
     let q1 = i < 7 ? az(lvWat(i,2.6),2.6) : 0, qm = az(at(4.6),4.6), q2 = jj == nil ? qm : az(at(tB+0.35),tB+0.35), q3 = jj == nil ? qm : az(at(8.4),8.4)
@@ -92,11 +92,11 @@ func lv203(_ f: inout Fr,_ e: inout Env,_ u: Float,_ t: Float) { let A = lcF(16)
     let h: Float = 0.10; let ac = up > 0 ? (at(u+h)-2*P+at(u-h))/(h*h)*up : .zero; let lean = min(0.14,length(V2(ac.x,ac.z))*0.020); let la = lean > 0.002 ? normalize(V3(ac.z,0,-ac.x)) : V3(1,0,0); let rl = (0.055*cos(wv)+0.02*sin(u*2.7+ph))*k+0.012*sin(u*1.1+ph)*up
     let sy = 0.13+0.87*op; let B0 = T4(P+V3(0,bob*s,0))*R4(lean,la)*R4(rl,fd)*R4(0.03*sin(u*1.4+ph)*k,V3(fd.z,0,-fd.x))*YR(yaw)*S4(V3(repeating: s)); let M = B0*S4(V3(1-0.10*(sy-1),sy,1-0.10*(sy-1))); let g = g0*mix(0.35,1,min(1,op))
     f.add("@lv_b",vin(M,V3(1,1,1),g)); if up > 0.01 { f.add("@lv_nl",vin(M*T4(V3(0,-0.012,0)),V3(1,1,1),g0*0.46*ss(0.10,0.70,up))) }; for h in 0..<4 { let n = h == 0 ? (i < 7 ? lvName(A[i].c) : "@lv_us") : h == 2 && jj != nil ? lvName(B[j].c) : "@lv_us"; f.add(n,vin(M*YR(-PI/2*Float(h))*T4(V3(0,lvCy,0.545)),hue,g)) }
-    let W = i < 8 ? lvWat(i,u) : .zero; if i < 8 { let kk = u > lift ? 0.05*exp(-2.2*(u-lift))*sin(7*(u-lift)) : 0; f.add("@lv_rf",vin(T4(W+V3(0,(mix(0.05*sin(wv)+kk+dip,bob,k))*lvS0,0))*R4(0.05*sin(u*1.6+ph),V3(1,0,0))*YR(q1+0.11*sin(ph*1.9+0.6)+0.10*max(0,u-4.4)*sin(ph))*S4(V3(repeating: lvS0)))) }
+    let W = i < 8 ? lvWat(i,u) : .zero; if i < 8 { let kk = u > lift ? 0.05*exp(-2.2*(u-lift))*sin(7*(u-lift)) : 0; f.add("@lv_rf",vin(T4(W+V3(0,(mix(0.05*sin(wv)+kk+dip+kn("lv_fl",0.085),bob,k))*lvS0,0))*R4(0.05*sin(u*1.6+ph),V3(1,0,0))*YR(q1+0.11*sin(ph*1.9+0.6)+0.10*max(0,u-4.4)*sin(ph))*S4(V3(repeating: lvS0)))) }
     if up > 0.02 { f.add("@lv_ts",vin(T4(P)*R4(-1.6*lean,la)*R4(0.08*sin(u*2.0+ph),fd)*S4(V3(1,0.62,1)*(s*ss(0.02,0.35,up))))) }
     if i < 8, u > lift+0.1, u < lift+0.95 { for z in 0..<8 { let h = hash2(i*7+z,77), h2 = hash2(i*7+z,78); let w = u-lift-0.10-0.075*Float(z); if w < 0 { continue }; let p0 = mix(W,P,0.85)+V3((h-0.5)*s,0.02,(h2-0.5)*s); let y = p0.y-4.9*w*w; if y < y0 { continue }; f.add("@lv_dr",vin(T4(V3(p0.x,y,p0.z))*S4(V3(1,1.5,1)*(0.045*s*(0.7+h))),V3(1,1,1),g0*0.5)) } }
     // 灯光洒到水面和船身上；升到天上以后灯放到底下，免得把旁边那盏的纸面照白
-    let w = min(1,op)*s*s; let L = P+fd*(mix(1.20,0.45,up)*s)+V3(0,mix(0.50,-0.55,up)*s,0); f.lamps.append(lmp(L,0.16*s,V3(1.0,0.72,0.42),mix(9,4,up)*w))
+    let w = min(1,op)*s*s; let L = P+fd*(mix(1.20,0.45,up)*s)+V3(0,mix(0.50,-0.55,up)*s,0); f.lamps.append(lmp(L,0.16*s,V3(1.0,0.72,0.42),mix(9,kn("lv_lu",1.8),up)*w))
     if lyDbg { let V = Vw(f.cam); let v = P-V.c.p; let z = dot(v,V.F); print(String(format: "灯%d %@ u%.2f 位(%.2f %.2f 河心%+.2f) 画面(%.2f %.2f) 远%.1f 对焦%.1f 大%.2f 字高%.3f 转%.0f",i,jj == nil ? "·" : B[j].c,u,P.x,P.y,P.z-rvC(P.x),dot(v,V.Rt)/(z*V.H),dot(v,V.U)/(z*V.H),z,f.focus,s,s/(2*z*V.H),wr(yaw-PI-az(P,u))*180/PI)) } }
   if lyDbg { f.ap = 0; f.tilt = .zero } }
 
@@ -239,4 +239,4 @@ func lv35(_ f: inout Fr,_ e: inout Env,_ u: Float,_ t: Float) { let L = lcF(24);
     let tilt = 0.95*k, w = Float(i)*0.07-0.5*Float(i/8)
     for m in 0..<lsM { let xm = (Float(m)+0.5)/Float(lsM); let hl = exp(-pow((xm-1.25+tilt*2.1)/0.22,2)); f.add("@ls_m\(m)",vin(B0,mix(lsFoil(xm*0.75+0.15+0.10*w-0.35*tilt),V3(1,1,1),0.55*hl),own13(f,e,0.36+0.85*hl))) } }
   // 左边的空当：两把伞碰到一起的那一下，贴一枚伞
-  for (n,a,ta,s) in [("st_kasa",169*PI/180,Float(2.35),Float(1.8))] where FileManager.default.fileExists(atPath: root+"/lyr/\(n).png") { let q = u-ta+0.18; if q <= 0 { continue }; let E = X*cos(a)+U*sin(a); let w: Float = (a > 1 ? 0.10 : -0.08); let r = X*cos(w)+U*sin(w), y = U*cos(w)-X*sin(w); let g = s*(0.90+0.10*spr(q,14,0.78)); f.sticker(Cd(n: n,p: O+E*lsR+V3(0,0.05+0.8*(1-shove(q,12)),0),r: r,u: y,s: g,on: max(0.002,1-ss(0,0.36,q)),lit: 0.9)) } }
+  for (n,a,ta,s) in [("st_kasa",169*PI/180,Float(2.35),Float(1.8))] where FileManager.default.fileExists(atPath: root+"/lyr/\(n).png") { let q = u-ta+0.18; if q <= 0 { continue }; let E = X*cos(a)+U*sin(a); let w: Float = (a > 1 ? 0.10 : -0.08); let r = X*cos(w)+U*sin(w), y = U*cos(w)-X*sin(w); let g = s*stG(q), w2: Float = -1.5*(1-min(1,spr(q,10.5,0.62))); let r2 = r*cos(w2)+y*sin(w2), y2 = y*cos(w2)-r*sin(w2); f.sticker(Cd(n: n,p: O+E*lsR+V3(0,0.05+0.8*(1-shove(q,12)),0),r: r2,u: y2,s: g,on: 0,a: ss(0,0.02,q),lit: 0.9)) } }

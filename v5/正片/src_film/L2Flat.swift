@@ -16,8 +16,10 @@ func kn(_ n: String,_ d: Float) -> Float { if knT == nil { var o: [String:Float]
 
 /// 一张平的板。r、u 可以不是单位长，用来压扁、收窄；em 是自己发多少光
 func fPl(_ f: inout Fr,_ n: String,_ p: V3,_ r: V3,_ u: V3,_ s: Float,_ lit: Float,_ col: V3 = V3(1,1,1),a: Float = 1,on: Float = 1,off: Float = 0,md: Float = 1,em: Float = 0.16) { f.card(Cd(n: n,p: p,r: r,u: u,s: s,md: md,on: on,off: off,a: a,lit: lit,col: col,em: em)) }
-/// 贴一枚贴纸：k 是贴下去以后过了几秒。先抬着，啪地按下去，过头一点再回来
-func fSt(_ f: inout Fr,_ n: String,_ p: V3,_ r: V3,_ u: V3,_ s: Float,_ k: Float,_ lit: Float) { if k <= 0 { return }; let z = spr(k,17,0.68); let N = normalize(cross(r,u)); f.sticker(Cd(n: n,p: p+N*(s*0.35*max(0,1-z)),r: r,u: u,s: s*(1.55-0.55*z),md: 2,on: 0,a: ss(0,0.07,k),lit: lit),hi: 0.02+0.25*max(0,1-z)) }
+/// 贴一枚贴纸：k 是贴下去以后过了几秒。抛起来转大半圈，落下来按住
+func fSt(_ f: inout Fr,_ n: String,_ p: V3,_ r: V3,_ u: V3,_ s: Float,_ k: Float,_ lit: Float) { if k <= 0 { return }; let z = spr(k,10.5,0.62), w = 1-min(1,z); let N = normalize(cross(r,u)); let a = -1.9*w; let R = r*cos(a)+u*sin(a), U = u*cos(a)-r*sin(a); f.sticker(Cd(n: n,p: p+N*(s*(0.02+0.75*w*(1-w)*2)),r: R,u: U,s: s*stG(k),md: 2,on: 0,a: ss(0,0.02,k),lit: lit),hi: 0.02+0.30*w) }
+/// 贴纸怎么来：从很小一点转着长大，过头一点再收住。不许一下子整个冒出来（用户 2026-12-25：“歌词场景元素出现的稍微有一点缺少过渡衔接”）
+func stG(_ k: Float) -> Float { max(0.05,spr(k,10.5,0.62)) }
 /// 灯管：灭着的时候是一根灰白的玻璃管，g 从 0 到 1 是光从起笔流到收笔，走完就稳在那儿。off 给了就用画好的灭管子那张；亮的比灭的往外 gap 米
 func fNeo(_ f: inout Fr,_ n: String,_ p: V3,_ r: V3,_ u: V3,_ s: Float,_ g: Float,_ lit: Float,off: String? = nil,em: Float = 2.4,gap: Float = 0.012) { if let o = off { fPl(&f,o,p,r,u,s,0.62) } else { fPl(&f,n,p,r,u,s,0.46,V3(0.60,0.66,0.76)) }; if g > 0.002 { fPl(&f,n,p+normalize(cross(r,u))*gap,r,u,s,lit,on: min(1,g),em: em) } }
 /// 光流过去的快慢：起得快，收得软
@@ -54,17 +56,22 @@ func fKasa11(_ f: inout Fr,_ u: Float,_ t: Float) { let L = lcF(11); let n = L.c
   let k = t-89.90; if k > 0 { let ph = ph0+(Float(n)+kn("a_sa",0.45))*st; let d = V3(cos(ph),0,sin(ph)); let e = rot(d,Y,0.16); fSt(&f,"st_hoshi",O+Y*0.035+d*kn("a_sr",4.55),cross(e,Y),e,kn("a_ss",1.7),k,0.6) } }
 
 // ───────── 201 第 12 句：竿灯 ─────────
-func fKanto12(_ f: inout Fr,_ u: Float,_ t: Float) { if t < 89.6 { return }; let L = lcF(12); let Y = V3(0,1,0), O = sbP; let lit = kn("b_lit",0.74)
+func fKanto12(_ f: inout Fr,_ u: Float,_ t: Float) { if t < 89.0 { return }; let L = lcF(12); let Y = V3(0,1,0), O = sbP; let lit = kn("b_lit",0.74)
   let rows: [[Int]] = [[0,1],[2,3],[4,5],[6,7],[8,9],[10,11],[12]]; func T(_ k: Int) -> Float { k == 0 ? 90.62 : L[rows[k][0]].t-0.20 }
   let foot = [V3(kn("b_lx",5.0),0,kn("b_lz",-4.1)),V3(kn("b_rx",-9.7),0,kn("b_rz",9.55))], bhs = [kn("b_lh",3.5),kn("b_rh",3.9)], ybs = [kn("b_ly",4.9),kn("b_ry",3.7)], yws = [kn("b_lw",6),kn("b_rw",-8)]; let ends = 1-s5((t-95.72)/0.34)
   for g in 0..<2 { let ks = g == 0 ? [0,1,2] : [3,4,5,6]; let bh = bhs[g], bs = bh/0.66, F = O+foot[g]; let sway: Float = 0.006*sin(t*0.9+Float(g)*1.7); let yw = yws[g]*PI/180; let N = V3(-cos(yw),0,sin(yw)); let r = rot(normalize(cross(Y,N)),N,sway), up = rot(Y,N,sway); let step = bh*1.21
     // 底下接一节，上面整串就往上顶一节：新的一排从底下撑开，谁也不穿过谁
     let q = ks.map { spr(t-T($0),9.5,0.74) }; func yt(_ j: Int) -> Float { var y = ybs[g]+bh*0.56-step*(1-q[j]); for m in (j+1)..<max(j+1,ks.count) { y += (ks[m] == 6 ? 1.12 : 1)*step*q[m] }; return y }
-    let top = max(2.4,yt(0)+0.30); func at(_ x: Float,_ y: Float,_ z: Float = 0) -> V3 { F+r*x+up*y+N*z }
+    // 立起来：木座先从台面里升上来，竹竿再从座子里一节一节抽高，四根绳跟着放长、绷紧
+    let t0: Float = g == 0 ? 89.02 : 89.30, gb = s5((t-t0)/0.50), gr = simd_clamp(spr(t-t0-0.34,6.2,0.80),0,1.06); if gb <= 0 { continue }
+    let top = max(0.10,max(2.4,yt(0)+0.30)*gr); func at(_ x: Float,_ y: Float,_ z: Float = 0) -> V3 { F+r*x+up*y+N*z }
     // 竿子、竹节、木座、拉绳
-    fRod(&f,"b\(g)p",at(0,0),at(0,top),0.115,fBam); for j in 0..<10 { let y = max(0.1,top-0.35-1.95*Float(j)); fRod(&f,"b\(g)n\(j)",at(0,y-0.045),at(0,y+0.045),0.150,V3(0.56,0.50,0.20)) }
-    if g == 0 { fBox(&f,"b0",F+Y*0.22,V3(1.5,0,0),V3(0,0.44,0),V3(0,0,1.5),fWood); for (j,a) in [V3(1.4,0.03,1.4),V3(-1.4,0.03,1.4),V3(1.4,0.03,-1.4),V3(-1.4,0.03,-1.4)].enumerated() { fRod(&f,"b0r\(j)",at(0,min(top-0.2,4.0)),F+a,0.026,fRope) } }
-    else { for (j,y) in [Float(0.42),0.80].enumerated() { fRod(&f,"b1t\(j)",at(0,y-0.10),at(0,y+0.10),0.20,fRope) }; for (j,a) in [V3(-1.55,0.80,-1.75),V3(1.45,0.80,1.30)].enumerated() { fRod(&f,"b1r\(j)",at(0,min(top-0.2,3.0)),F+a,0.026,fRope) } }
+    fRod(&f,"b\(g)p",at(0,0),at(0,top),0.115,fBam); for j in 0..<10 { let y = min(max(0.1,top-0.35-1.95*Float(j)),max(0.05,top-0.05)); fRod(&f,"b\(g)n\(j)",at(0,y-0.045),at(0,y+0.045),0.150,V3(0.56,0.50,0.20)) }
+    if g == 0 { do { let by = mix(-0.60,0,gb); let gd = V3(0.86,0.62,0.24); fBox(&f,"b0",F+Y*(by+0.16),V3(1.62,0,0),V3(0,0.32,0),V3(0,0,1.62),fWood); fBox(&f,"b0u",F+Y*(by+0.42),V3(1.16,0,0),V3(0,0.24,0),V3(0,0,1.16),fWood*1.25)
+      // 两层台子，边上包铜条，四角各一颗铜钉；中间一道箍把竿子卡住
+      for (j,(h,y)) in [(Float(0.81),Float(0.32)),(0.58,0.54)].enumerated() { let c = [V3(-h,by+y,-h),V3(h,by+y,-h),V3(h,by+y,h),V3(-h,by+y,h)]; for m in 0..<4 { fRod(&f,"b0e\(j)_\(m)",F+c[m],F+c[(m+1)%4],0.030,gd); fRod(&f,"b0k\(j)_\(m)",F+c[m]-Y*0.05,F+c[m]+Y*0.05,0.062,gd) } }
+      fRod(&f,"b0h",F+Y*(by+0.52),F+Y*(by+0.66),0.23,gd) }; for (j,a) in [V3(1.4,0.03,1.4),V3(-1.4,0.03,1.4),V3(1.4,0.03,-1.4),V3(-1.4,0.03,-1.4)].enumerated() { fRod(&f,"b0r\(j)",at(0,max(0.05,min(top-0.2,4.0))),F+mix(Y*0.1,a,min(1,gr*1.4)),0.026,fRope) } }
+    else { for (j,y) in [Float(0.42),0.80].enumerated() { fRod(&f,"b1t\(j)",at(0,y-0.10),at(0,y+0.10),0.20,fRope) }; for (j,a) in [V3(-1.55,0.80,-1.75),V3(1.45,0.80,1.30)].enumerated() { fRod(&f,"b1r\(j)",at(0,max(0.05,min(top-0.2,3.0))),F+a,0.026,fRope) } }
     for (j,kr) in ks.enumerated() { let x0 = t-T(kr); if x0 <= 0 { continue }; let one = rows[kr].count == 1; let k = min(1,q[j]*1.05); let y = yt(j); let hw = bh*0.585; let sz: Float = one ? 1.10 : 1
       if !one { fRod(&f,"b\(kr)x",at(-hw*1.28*k,y,0.10),at(hw*1.28*k,y,0.10),0.062,fBam) }
       for (m,i) in rows[kr].enumerated() { let sy = max(0.04,q[j]); let sg: Float = m == 0 ? 1 : -1; let xx: Float = one ? 0 : (m == 0 ? -hw : hw)*k

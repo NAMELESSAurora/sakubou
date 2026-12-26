@@ -51,6 +51,26 @@ func soraPlus(_ f: inout Fr,_ e: inout Env,_ t: Float,_ O: M4,_ on: Float) { let
 // ── 初见 ──
 /// 字鱼绕开的锥：眼睛的位置，朝向和张角；角度为 0 就不绕
 nonisolated(unsafe) var fishEye = V3(0,0,0), fishGap = V4(0,0,0,0)
+/// 这两镜不放绕鸟居的大鱼群（离镜头太近，会糊成白团），204 换成跃海的一股
+let fishTb: Set<Int> = [204,205]
+// ── 204 的跃海：一股光鱼从右边两根柱子中间的水里窜出来，贴着台后绕过去，越过桥上的人，在左边一条一条扎回水里。整段都在画面里，有头有尾（用户 2026-12-25：“光团的运动像是被截断了”，原来那群贴着镜头糊成了白团）──
+/// 路写在镜头转到一半时的平面里：右、远、高（高从台面算起，海面是 -2.6），再落成世界坐标，不跟镜头走
+let koTb: [V3] = { let A: Float = 0.45, F = V3(cos(A),0,sin(A)), R = V3(-sin(A),0,cos(A)), C = V3(uX-2,1.45,0.4); let k = [V3(12.2,10,-5),V3(11.0,11.8,-1.8),V3(6.8,16.4,0.7),V3(0.5,20.6,1.7),V3(-5.5,21.3,3.7),V3(-10.2,17.4,4.4),V3(-13.6,10.6,1.8),V3(-15.2,5.4,-2.4),V3(-15.8,3,-5.2)].map { C+F*$0.y+R*$0.x+V3(0,$0.z,0) }; let n = k.count; var d: [V3] = []
+  for i in 0..<(n-1) { for j in 0..<40 { let u = Float(j)/40, u2 = u*u, u3 = u2*u; let m0 = (k[i+1]-k[max(0,i-1)])*0.5, m1 = (k[min(n-1,i+2)]-k[i])*0.5; let a: V3 = k[i]*(2*u3-3*u2+1)+m0*(u3-2*u2+u); d.append(a+k[i+1]*(3*u2-2*u3)+m1*(u3-u2)) } }; d.append(k[n-1])
+  var o = [d[0]], acc: Float = 0; for i in 1..<d.count { let l = length(d[i]-d[i-1]); while acc+l >= 0.2*Float(o.count) { o.append(d[i-1]+(d[i]-d[i-1])*((0.2*Float(o.count)-acc)/max(l,1e-6))) }; acc += l }; return o }()
+func koAt(_ s: Float) -> V3 { let x = min(max(s*5,0),Float(koTb.count)-1.001); let i = Int(x); return koTb[i]+(koTb[i+1]-koTb[i])*(x-Float(i)) }
+let koN = 42
+let koF: [(q: Float,a: Float,r: Float,z: Float,h: Float,c: V3)] = { var g = RNG(2918); let fc = [V3(0.16,0.72,1.0),V3(1.0,0.22,0.52),V3(1.0,0.66,0.16),V3(1.0,0.90,0.76),V3(0.16,0.95,0.66),V3(1.0,0.40,0.14)]; return (0..<koN).map { i in let q = (Float(i)+g.f())/Float(koN); let big = i%14 == 5; return (q,Float(i)*2.4+g.r(-0.4,0.4),big ? 0.2 : 0.45+0.55*g.f(),big ? 2.5 : g.r(1.25,1.8),g.f(),fc[big ? 2 : [0,1,0,5,3,1,4,0,2,1][i%10]]) } }()
+func koiRun(_ f: inout Fr,_ t: Float) { let u = t-(sb[204]?.bg ?? 112.9) /* 传进来的是这一镜的背景时间 */, v = kn("ko_v",24), hw = uSea+0.05; let Ln = Float(koTb.count-1)*0.2; let em = kn("ko_e",0.06)
+  for (i,m) in koF.enumerated() { let s = (u-0.42-1.35*m.q)*v; if s <= 0.3 || s >= Ln-0.3 { hide(&f,"@u_fs",koTb[0]); for _ in 0..<2 { hide(&f,"@lv_dr",koTb[0]) }; continue }
+    // 一股：头上细、中间鼓、尾巴又收；每条绕着这股的心慢慢转，跃起来的时候稍微散开
+    let b0 = koAt(s), T0 = normalize(koAt(s+0.5)-koAt(s-0.5)); let sd = normalize(cross(T0,V3(0,1,0))), up = cross(sd,T0); let th = m.a+u*1.3; let rr = m.r*(0.40+1.75*pow(sin(PI*min(1,m.q*0.92+0.06)),0.8)); func ps(_ s: Float) -> V3 { koAt(s)+sd*(rr*1.25*cos(th))+up*(rr*0.80*sin(th)+0.16*sin(s*0.55+m.h*9)) }
+    let p = ps(s), T = normalize(ps(s+0.4)-ps(s-0.4)); let S = normalize(cross(T,V3(0,1,0))), U = cross(S,T); let k = m.z*ss(hw-1.5,hw-0.5,p.y); let wag = 0.26*sin(t*13+m.h*40)
+    if k < 0.01 { hide(&f,"@u_fs",p) } else { f.add("@u_fs",vin(M4(V4(T*k,0),V4(U*k,0),V4(S*k,0),V4(p,1))*R4(wag,V3(0,1,0))*R4(0.25*sin(t*4+m.h*20),V3(1,0,0)),m.c,em*(1+0.25*sin(t*3+m.h*30)))) }
+    // 出水、入水各带起两滴水
+    for j in 0..<2 { let sc: Float = s < Ln*0.5 ? 3.1 : Ln-3.7; let w = (s-sc)/v; if w < 0 || w > 0.62 { hide(&f,"@lv_dr",p); continue }; let h = hash2(i*3+j,41), h2 = hash2(i*3+j,42), h3 = hash2(i*3+j,43); let q = V3(koAt(sc).x+(h-0.5)*2.0,hw,koAt(sc).z+(h2-0.5)*2.0)+V3((h2-0.5)*3.2*w,(3.4+3.2*h3)*w-9.8*w*w,(h-0.5)*3.2*w); if q.y < hw-0.1 { hide(&f,"@lv_dr",p) } else { f.add("@lv_dr",vin(T4(q)*S4(V3(1,1.5,1)*(0.05+0.07*h)*(1-0.6*w)),V3(1,1,1),0.34)) } } }
+  // 这股鱼自己的光，跟着走，照亮水面和柱子背面
+  for q in [Float(0.2),0.5,0.8] { let s = (u-0.42-1.35*q)*v; let on = ss(1,5,s)*(1-ss(Ln-6,Ln-1,s)); f.lamps.append(lmp(koAt(s)+V3(0,0.4,0),1.1,q == 0.5 ? V3(1.0,0.74,0.46) : V3(0.46,0.88,1.0),kn("ko_l",90)*on)) } }
 func fishPass(_ p: V3) -> V3 { let q = p-fishEye; let al = dot(q,fishGap.xyz3); if al <= 0 { return p }; let c0 = fishEye+fishGap.xyz3*al; let dv = p-c0; let d = max(0.01,length(dv)), rr = al*fishGap.w; return c0+dv/d*pow(d*d*d+rr*rr*rr,1/3) }
 /// 字鱼星河：三条旋臂绕着鸟居转；全息鱼骨绕场游；两只水母；一道天光
 func umiPlus(_ f: inout Fr,_ e: inout Env,_ t: Float,_ on: Float,_ sw: Float) { let O = V3(uX,uSea+uDk+1.15,0); let bt = t*93/60, be = pow(0.5+0.5*cos(bt*2*PI),2)

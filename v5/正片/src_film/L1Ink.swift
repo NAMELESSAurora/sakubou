@@ -93,13 +93,14 @@ func makiRun(_ f: inout Fr,_ t: Float,_ L: [Ch]) { let Ln = Float(mkTb.count-1)*
   let ov: Float = 40.0/860, cr: Float = 0.76 // 一格只用图右边的七成六，竹子刚好在格线上
   // 引首：右边主柱里侧到第一格，绕过来的那一段露的是纸背
   let nl = Int((mkZ0/mkCw).rounded(.up)); for i in 0..<nl { let b = -mkCw*Float(i), a = max(-mkZ0,b-mkCw); lay({ $0 ? "i_ml" : "i_mb" },a,b,8,{ s in ov+(1-2*ov)*(1-cr*(s-(b-mkCw))/mkCw) }) }
-  for k in 0..<mkCn { let a = mkCw*Float(k); let uf: (Float) -> Float = { s in ov+(1-2*ov)*(1-cr*(s-a)/mkCw) }; lay({ $0 ? "i_m\(k)" : "i_mb" },a,a+mkCw,6,uf); lay({ _ in "i_mf" },a,a+mkCw,6,uf,up: 0.012,md: 4) }
+  // 每格的画从左边那棵竹子取起（笋一格一格长成竹），右边那截空纸收窄一点，金云在格线上才接得上；最后一格有月亮，不收
+  for k in 0..<mkCn { let a = mkCw*Float(k); let uf: (Float) -> Float = { s in let x = 1-(s-a)/mkCw; let u = 0.025+0.70*x; return k == mkCn-1 || x < 0.6667 ? u : mix(0.4917,1-ov,(x-0.6667)/0.3333) }; lay({ $0 ? "i_m\(k)" : "i_mb" },a,a+mkCw,6,uf); lay({ _ in "i_mf" },a,a+mkCw,6,uf,up: 0.012,md: 4) }
   lay({ $0 ? "i_ml" : "i_mb" },sE,s9,3,{ s in ov+(1-2*ov)*(1-cr*(s-sE)/mkCw) })
   // 字：一格两个
-  let cw: Float = mkH*0.455; for (i,c) in L.enumerated() { let s = mkCw*(Float(i/2)+0.50), r: Float = i%2 == 0 ? 0.228 : -0.232; let o = lin(0,0.36,t-c.t+0.07); lay({ _ in c.c == "す" ? "i_cs" : c.c == "く" ? "i_ck" : "i_ct" },s-cw/2,s+cw/2,5,{ v in 1-(v-(s-cw/2))/cw },row: r,ht: cw/mkH,up: 0.026,on: o*(2-o)) }
+  let cw: Float = mkH*0.455; for (i,c) in L.enumerated() { let s = mkCw*(Float(i/2)+(i > 11 ? 0.45 : 0.42)), r: Float = i%2 == 0 ? 0.228 : -0.232; let o = lin(0,0.36,t-c.t+0.07); lay({ _ in c.c == "す" ? "i_cs" : c.c == "く" ? "i_ck" : "i_ct" },s-cw/2,s+cw/2,5,{ v in 1-(v-(s-cw/2))/cw },row: r,ht: cw/mkH,up: 0.026,on: o*(2-o)) }
   f.inks(out,kn("m_em",0.03),"mk")
   // 最后那一格底下空着：啪地贴上一枚竹光
-  do { let s = mkCw*6.5, x = t-105.36; if x > 0 { let k = 1+1.1*exp(-x*13)*cos(x*17); let q = P(s)+wd(s)*(-0.225*mkH)+nm(s)*0.05; let R = normalize(-T(s)), U = wd(s); let a = -0.10+0.20*exp(-x*7)*sin(x*12); let sz: Float = 0.50*mkH*k, r = (R*cos(a)+U*sin(a))*(sz/2), u = (U*cos(a)-R*sin(a))*sz; f.inks([inkS("st_take",q-r,q+r,u,u,0,1,1,1,on: 0,al: ss(0,0.05,x),col: V3(0.42,0.42,0.42),md: 2)],0.02,"mks") } } // 台上灯很亮，贴纸也压暗一档，不然糊成一块白
+  do { let s = mkCw*6.40, x = t-105.36; if x > 0 { let k = stG(x); let q = P(s)+wd(s)*(-0.225*mkH)+nm(s)*0.05; let R = normalize(-T(s)), U = wd(s); let a = -0.10+0.20*exp(-x*7)*sin(x*12); let sz: Float = 0.50*mkH*k, r = (R*cos(a)+U*sin(a))*(sz/2), u = (U*cos(a)-R*sin(a))*sz; f.inks([inkS("st_take",q-r,q+r,u,u,0,1,1,1,on: 0,al: ss(0,0.05,x),col: V3(0.42,0.42,0.42),md: 2)],0.02,"mks") } } // 台上灯很亮，贴纸也压暗一档，不然糊成一块白
   // 卷轴：整圈的纸筒，纸背的花纹跟着滚；上下两个黑漆描金的轴头
   let left = 1-0.5*lin(-mkZ0,s9,head); let r = 0.46*left; let ax = wd(head), S = T(head), N = nm(head); let C = P(head)-N*(r*0.92); var rl: [Ins] = []; let spin = head/max(0.1,r)
   func tube(_ n: String,_ c: V3,_ r: Float,_ h: Float,_ m: Int,_ rep: Float) { for j in 0..<m { let a0 = 2*PI*Float(j)/Float(m), a1 = a0+2*PI/Float(m); func q(_ a: Float) -> V3 { c+(S*sin(a)+N*cos(a))*r }; var u0 = fract((a0+spin)/(2*PI)*rep); let du = rep/Float(m); if u0+du > 1 { u0 -= u0+du-1 }; rl.append(inkS(n,q(a0),q(a1),ax*h,ax*h,u0,u0+du,1,1)) } }
@@ -123,20 +124,20 @@ func inkRide(_ f: inout Fr,_ t: Float,_ S: Sht) { if noInk || t < 58.2 || t > 64
     if A { let on = lin(-0.06,0.46,x), y = t-o-0.03*abs(kf-1.5); if on <= 0 || y > 0.8 { continue }
       // 印在题签上的那一刻：平躺在画里
       let lU = V3(sin(ukRo),0,cos(ukRo)), lR = normalize(cross(V3(0,-1,0),lU)); let c0 = ukLab(Float(w.k)); let z0: Float = 8.2*1.22
-      let q = s5((t-bnT0-0.012*kf)/0.62); if q <= 0 { banAt(&out,c,i,c0,lR,lU,z0,on*(2-on),0,1.0); continue }
+      let q = s5((t-bnT0-0.012*kf)/0.62); /* 题签底下的楼顶正好和字一样高，两个面会打架，字缺一角。整个字沿着视线往镜头挪，大小照样缩，看上去一点不变 */ let nk: Float = 1-0.10*(1-ss(0.25,0.75,q)); if q <= 0 { banAt(&out,c,i,c.p+(c0-c.p)*nk,lR,lU,z0*nk,on*(2-on),0,1.0); continue }
       // 离了纸：画面里的位子从题签那儿滑到自己的格子上，路上往镜头这边拱一下，落位过一点头
       let a = K0.see(c0); let D1: Float = 11.5; let oq = q+0.10*sin(min(1,q)*PI)*q // 四个字始终是一行：整行一边转一边往前送，中途不叠在一起
       let ac = K0.see(ukLab(1.5)), a0 = K0.see(ukLab(0)), a3 = K0.see(ukLab(3)); let th0 = atan2(a3.y-a0.y,a3.x-a0.x), l0 = length(V2(a3.x-a0.x,a3.y-a0.y))/3; let th = mix(th0,0,oq), ll = mix(l0,0.40,min(1,q*1.6)); var X = mix(ac.x,0,oq)+cos(th)*ll*(kf-1.5), Y = mix(ac.y,0.17,oq)+0.05*sin(q*PI)+sin(th)*ll*(kf-1.5)+q*0.010*sin(t*2.3-kf*1.0); let D = exp(mix(log(max(2,a.z)),log(D1),q)); let sz = mix(z0/K0.h(max(2,a.z)),0.385,q)
       var r = normalize(mix(lR,K.R,q)); var u = mix(lU,K.U,q); u = normalize(u-r*dot(u,r)); var D2 = D
       if y > 0 { // 走的时候像两扇门：左边两个往左、右边两个往右，侧过身，镜头从中间过去
         let sd: Float = kf < 1.5 ? -1 : 1; let e = pow(min(1.3,y/0.30),1.7); D2 = D*(1-0.45*min(1,e)); X = X*D/D2+sd*1.35*e; Y -= 0.06*e; r = rot(r,u,-sd*0.95*min(1,y/0.34)) }
-      let wb = q*0.018*sin(t*2.2+kf*1.7); if D2 < 1 { continue }; banAt(&out,c,i,mix(K0.at(X,Y,D2),K.at(X,Y,D2),q),rot(r,u,wb),u,sz*K.h(D2),on*(2-on),0.10*q,1.0) }
+      let wb = q*0.018*sin(t*2.2+kf*1.7); if D2 < 1 { continue }; let pp = mix(K0.at(X,Y,D2),K.at(X,Y,D2),q); banAt(&out,c,i,c.p+(pp-c.p)*nk,rot(r,u,wb),u,sz*K.h(D2)*nk,on*(2-on),0.10*q,1.0) }
     else { let q = x+0.34; if q <= 0 || t > rdO[w.k]+0.42 { continue }; let e = spr(q,9.6,0.78), dn = pow(min(1,max(0,t-rdO[w.k])/0.24),1.6) // 从水面上翻起来，立住；镜头快到跟前了就往河里倒下去，镜头从上头过
       let d = rdW[w.k]; let m = S.at(d.x,rvZ(d.x)+d.y,0.25); let T = V3(m[0].x,m[0].y,m[0].z), N = V3(m[1].x,m[1].y,m[1].z), R = V3(m[2].x,m[2].y,m[2].z); let ft = V3(m[3].x,m[3].y,m[3].z); let Z = d.w
       let an = mix(-PI/2-0.04,d.z,min(1.08,e))*(1-dn)+(-PI/2-0.05)*dn; let U1 = rot(N,R,an), r1 = rot(R,U1,0.03*sin(t*2.0+kf*1.7)); let on = min(1,q/0.16); let gk: Float = 1+0.80*ss(61.68,62.0,t)*(1-ss(62.4,62.9,t)) /* 画里天暗下来的那一下，字的亮度补回去 */; _ = T
       banAt(&out,c,i,ft+U1*(Z*0.47)-N*(0.9*(1-min(1,e))+1.2*dn),r1,U1,Z,on,0.07,gk,rim: ss(62.0,62.6,t),col: mix(V3(1,1,1),V3(0.98,0.88,0.82),ss(62.0,62.6,t)))
       // 最后一个字的右肩上贴一封信
-      if w.k == 2 { let v = t-62.46; if v > 0 { let k = 1+1.1*exp(-v*13)*cos(v*17); let a: Float = -0.16+0.24*exp(-v*6.5)*sin(v*12); let n1 = cross(r1,U1); let sp = ft+U1*(Z*0.80)+r1*(Z*0.40)+n1*0.30-N*(1.2*dn); f.sticker(Cd(n: "st_fumi",p: sp,r: r1*cos(a)+U1*sin(a),u: U1*cos(a)-r1*sin(a),s: Z*0.46*k,on: 0,a: ss(0,0.05,v),lit: 0.96),hi: 0.03+0.25*exp(-v*13)) } } } }
+      if w.k == 2 { let v = t-62.46; if v > 0 { let k = stG(v); let a: Float = -0.16+0.24*exp(-v*6.5)*sin(v*12); let n1 = cross(r1,U1); let sp = ft+U1*(Z*0.80)+r1*(Z*0.40)+n1*0.30-N*(1.2*dn); f.sticker(Cd(n: "st_fumi",p: sp,r: r1*cos(a)+U1*sin(a),u: U1*cos(a)-r1*sin(a),s: Z*0.46*k,on: 0,a: ss(0,0.02,v),lit: 0.96),hi: 0.03+0.25*exp(-v*13)) } } } }
   for (k,q) in out.enumerated() { f.inks(q.1,0.24,"bn\(k)_") } }
 
 // ───────── 短册 ─────────
@@ -197,7 +198,7 @@ func nbKit() { if nbOK { return }; nbOK = true; let st = V3(0.40,0.39,0.41), br 
     let q = R/(3.3+1.5*vn3(V3(p.x*0.9,3,p.z*0.9)))+max(0,p.y+0.4)/(1.1+1.3*vn3(V3(p.x*1.1,9,p.z*1.1))); return q < 1 ? vx(V3(0.17,0.19,0.23)*(0.65+0.8*vn3(p*1.7))) : 0 }
   voxLate() }
 let nbA0: Float = 0.46
-func noboRun(_ f: inout Fr,_ t: Float) { let L = lcF(9).filter { $0.c != " " }; if noInk || t < 63.0 || t > 68.2 || f.ukP.on { return }; let pc = V3(0.52,0.60,0.50); var rod: [Ins] = []
+func noboRun(_ f: inout Fr,_ t: Float) { let L = lcF(9).filter { $0.c != " " }; if noInk || t < 63.0 || t > kn("nb_t1",72.6) || f.ukP.on { return }; let pc = V3(0.52,0.60,0.50); var rod: [Ins] = []
   nbKit(); let S = Sht(t); for (i,c) in L.enumerated() where i < 5 { let k = Float(i), g = nbW[i], A = nbG[i].a, B = nbG[i].b, D = cross(A,B), H = g.h, W = nbWd(i); let lf = g.sz.map { S.pt($0.x,$0.y,0)-S0nb($0) } ?? .zero; let Q = g.q+lf, P0 = nbG[i].p+lf, F0 = g.f+lf // 布心、布的下角、竿脚；楼跟着画卷起伏，旗也跟着
     let x = t-c.t+0.20; let op = x > 0 ? spr(x,10.5,0.72) : 0; let R: Float = 0.0105*H+0.10
     rod.append(rodI(F0-A*1.3,P0+A*(H*1.10),R,pc,0.12)); rod.append(rodI(P0+A*(H*1.012)-B*(0.03*H),P0+A*(H*1.012)+B*(W*1.02),R*0.6,pc,0.12)); rod.append(rodI(P0+A*(H*1.10),P0+A*(H*1.10+R*3.2),R*2.0,V3(0.90,0.62,0.20),0.5)) // 竿（往落点里插进去一米多）、横竿、竿头的金珠
@@ -207,9 +208,10 @@ func noboRun(_ f: inout Fr,_ t: Float) { let L = lcF(9).filter { $0.c != " " }; 
     // 布：没唱到的时候松松地裹在竿上，窄窄一条；一张开就鼓满了风
     let am: Float = H*(0.045+0.085*exp(-pow((x-0.42)/0.22,2))*(x > 0 ? 1 : 0)); let w0 = W*(0.13+0.87*op)
     func pt(_ u: Float,_ v: Float) -> V3 { let z = am*pow(u,0.75)*(sin(u*5.6-t*6.6+k*1.9+v*1.5)+0.35*sin(u*9.5-t*10.0+v*3))*(0.3+0.7*op); let sag = -0.026*H*u*(1+0.5*sin(t*5.0+k)); return P0+A*(v*H+sag*(1-v*0.6))+B*(w0*u+R)+D*(z+0.02) }
-    let m = 11; var v: [Ins] = []; for j in 0..<m { let u0 = Float(j)/Float(m), u1 = Float(j+1)/Float(m); let a0 = pt(u0,0), a1 = pt(u0,1), b0 = pt(u1,0), b1 = pt(u1,1); v.append(inkS("i_n\(i)",(a0+a1)/2,(b0+b1)/2,a1-a0,b1-b0,u0,u1,1,1)) }
+    let back = t > 66.75 && dot(D,f.cam.p-Q) > 0 // 镜头绕到旗背后（66.75 秒时五面都在画外）：换成背面那张，字读得正，绳扣仍在竿子这边
+    let m = 11; var v: [Ins] = []; for j in 0..<m { let u0 = Float(j)/Float(m), u1 = Float(j+1)/Float(m); let a0 = pt(u0,0), a1 = pt(u0,1), b0 = pt(u1,0), b1 = pt(u1,1); v.append(inkS(back ? "i_nb\(i)" : "i_n\(i)",(a0+a1)/2,(b0+b1)/2,a1-a0,b1-b0,u0,u1,1,1)) }
     f.inks(v,kn("n_em",0.42),"nb\(i)_"); f.lamps.append(lmp(Q+(f.cam.p-Q)*(9/max(9,length(f.cam.p-Q))),0.5,V3(1.0,0.74,0.46),kn("n_lp",900)*min(1,op)*(H/20)))
-    if i == 4 { let sx = t-65.86; if sx > 0 { let s: Float = 1+1.1*exp(-sx*13)*cos(sx*17), a: Float = 0.20+0.26*exp(-sx*6)*sin(sx*12); let U = A*cos(a)-B*sin(a), Rr = B*cos(a)+A*sin(a); f.sticker(Cd(n: "st_hoshi",p: P0+A*(H*1.0)+D*0.8*(dot(D,f.cam.p-Q) > 0 ? 1 : -1),r: Rr,u: U,s: 0.34*H*s,on: 0,a: ss(0,0.05,sx),lit: 0.98),hi: 0.03+0.25*exp(-sx*13)) } } } // 最后一面的竿头上贴一颗胖星星
+    if i == 4 { let sx = t-65.86; if sx > 0 { let s: Float = stG(sx), a: Float = 0.20+0.26*exp(-sx*6)*sin(sx*12); let U = A*cos(a)-B*sin(a), Rr = B*cos(a)+A*sin(a); f.sticker(Cd(n: "st_hoshi",p: P0+A*(H*1.0)+D*0.8*(dot(D,f.cam.p-Q) > 0 ? 1 : -1),r: Rr,u: U,s: 0.34*H*s,on: 0,a: ss(0,0.02,sx),lit: 0.98),hi: 0.03+0.25*exp(-sx*13)) } } } // 最后一面的竿头上贴一颗胖星星
   f.dyn["lyrod#nb"] = rod }
 
 // ───────── 浪里长出来的字 ─────────
@@ -230,7 +232,7 @@ func namiRun(_ f: inout Fr,_ t: Float) { if noInk { return }; let S = Sht(t); le
     // 浪舌：青海波的一条水，从河面漫上来，托着浪头
     let nn = 10; let C = P-u*(Z*0.36)-N*1.2; let A0 = at(s0,z0,0.4), B0 = at(mix(s0,q.x,0.4),mix(z0,q.y,0.18),hh*0.92+2); func bz(_ v: Float) -> V3 { let g = 1-v; return A0*(g*g)+B0*(2*g*v)+C*(v*v) }
     for j in 0..<nn { let v0 = Float(j)/Float(nn), v1 = Float(j+1)/Float(nn); let a = bz(v0), b = bz(v1); let d = normalize(b-a); let wv = normalize(cross(N,d)); func wk(_ v: Float) -> V3 { wv*((q.y >= z0 ? 1 : -1)*Z*(0.10+0.16*v)*(1+0.10*sin(v*7-t*5+k))) }; var g = inkS("i_n0",a,b,wk(v0),wk(v1),0.07+0.86*v0,0.07+0.86*v1,1,1,col: V3(0.70,0.86,0.96)); g.par.w = 3+0.205*0.4999; tg.append(g) }
-    if i == L.count-1 { let v = t-c.t-0.20; if v > 0 { let kk = 1+1.0*exp(-v*13)*cos(v*17); let a: Float = 0.12*sin(t*4.2)+0.2*exp(-v*6)*sin(v*12); f.sticker(Cd(n: "st_fune",p: P+r*(Z*0.52)-u*(Z*0.20)+N*0.6,r: r*cos(a)+u*sin(a),u: u*cos(a)-r*sin(a),s: 0.60*Z*kk,on: 0,a: ss(0,0.05,v),lit: 0.96),hi: 0.03+0.25*exp(-v*13)) } } } // 最后一个字的浪头上搁一只纸船
+    if i == L.count-1 { let v = t-c.t-0.20; if v > 0 { let kk = stG(v); let a: Float = 0.12*sin(t*4.2)+0.2*exp(-v*6)*sin(v*12); f.sticker(Cd(n: "st_fune",p: P+r*(Z*0.52)-u*(Z*0.20)+N*0.6,r: r*cos(a)+u*sin(a),u: u*cos(a)-r*sin(a),s: 0.60*Z*kk,on: 0,a: ss(0,0.02,v),lit: 0.96),hi: 0.03+0.25*exp(-v*13)) } } } // 最后一个字的浪头上搁一只纸船
   f.inks(tg,kn("w_em",0.30),"nmt"); f.inks(w,kn("w_em",0.30),"nmw") }
 
 func lyrInk() { if noInk { l13[202] = { _,_,_,_ in }; l13[204] = { _,_,_,_ in }; return }

@@ -53,10 +53,10 @@ func sbEleven() { if ProcessInfo.processInfo.environment["OLD9"] != nil { return
     /// 门柱离镜头近，压暗一点，字才看得清
     func dimP(_ f: inout Fr,_ g: Float) { for k in f.dyn.keys where ["@u_pil","@u_sid","@u_tie"].contains(where: { k.hasPrefix($0) }) { for j in f.dyn[k]!.indices { let c = f.dyn[k]![j].col; f.dyn[k]![j].col = V4(c.xyz3*g,c.w*g) } } }
     let g1 = B(46,3)-T0, g2 = B(48)-T0
-    S(204,112.9,{ u in cm(c0,u) }) { f,e,u in f.holo = []; noFl(&f); f.dyn["@u_st"] = nil; openWay(&f,f.cam.p,zc+V3(1,1.5,0),5,["@u_fs"]); let a = zc+V3(0.8,0,1.9), b = zc+V3(0.8,0,-1.7)
+    S(204,112.9,{ u in cm(c0,u) }) { f,e,u in f.holo = []; noFl(&f); f.dyn["@u_st"] = nil; let a = zc+V3(0.8,0,1.9), b = zc+V3(0.8,0,-1.7)
       go(&f,1,u,K,{ u in Rt(a,-PI/2-0.75) },{ u in seq(u,[(-2,calm(u,1)),(1.7,pose(calm(u,1)) { $0.hR = V3(-14,-8,18); $0.nr.z = 0.06 })],0.8) }); go(&f,0,u,K,{ u in Rt(b,-PI/2+0.75) },{ u in seq(u,[(-2,calm(u,0)),(2.6,pose { $0.hL = V3(14,-13,16); $0.hR = V3(-14,-13,16) })],0.8) })
       lit(&f,a,K,-PI/2-0.4,V3(0.70,0.90,1.0),20,1.2,warmL,30); lit(&f,b,K,-PI/2+0.4,warmL,18,1.3,nite,28); post(&f,c0,g1); dimP(&f,0.22); toy(&f,&e,zc+V3(1,1.4,0),1) }
-    S(205,119.6,{ u in cm(c0,u+g1) }) { f,e,u in f.holo = []; noFl(&f); f.dyn["@u_st"] = nil; openWay(&f,f.cam.p,pE+V3(0,1.5,0),5,["@u_fs"]); go(&f,0,u,K,{ u in MV.soloRt(u/b1,pE,-PI/2,short: true) },{ u in MV.solo(u/b1,short: true) },eye: MV.soloEye(u/b1,short: true),m: MV.stageLip(B(46,3)+u,u/b1,0)) { MV.soloRole(&$0) }; lit(&f,pE,K,-1.6,V3(1,0.90,0.78),24,1.3,nite,30); post(&f,c0,g1); post(&f,c0,g2); dimP(&f,0.22); toy(&f,&e,pE+V3(0,1.4,0),1) }
+    S(205,119.6,{ u in cm(c0,u+g1) }) { f,e,u in f.holo = []; noFl(&f); f.dyn["@u_st"] = nil; go(&f,0,u,K,{ u in MV.soloRt(u/b1,pE,-PI/2,short: true) },{ u in MV.solo(u/b1,short: true) },eye: MV.soloEye(u/b1,short: true),m: MV.stageLip(B(46,3)+u,u/b1,0)) { MV.soloRole(&$0) }; lit(&f,pE,K,-1.6,V3(1,0.90,0.78),24,1.3,nite,30); post(&f,c0,g1); post(&f,c0,g2); dimP(&f,0.22); toy(&f,&e,pE+V3(0,1.4,0),1) }
     S(206,112.7,{ u in cm(cP,u+g2) }) { f,e,u in noG(&f); noPP(&f); dark(&e,cP,0.2); brolly(&f,u,{ _ in cP },{ u in -1.9+0.30*u }) { u in pose(MV.umb(2)) { $0.hL = mix(V3(20,-13,7),V3(12,-16,12),ss(1.2,2.6,u)); $0.nr = V3(-0.04,0,0.05) } }; clean(&f,cP+V3(0,2,0),4); lit(&f,cP,K,-1.6,V3(1,0.92,0.84),22,1.2,nite,30); post(&f,cP,g2); flakes(&f,cP,10,10,110,0.06,V3(1.0,0.74,0.84),u+44,0.9); toy(&f,&e,cP+V3(0,1.4,0),1) } }
 
   // ── 207 三人 live：第一级贴近一些、看满一小节半，让人看清她们唱跳；再往外推两级。人 → 大盃 → 整座城。推的那一下有劲，后面一直滑 ──
@@ -91,12 +91,18 @@ func sbEleven() { if ProcessInfo.processInfo.environment["OLD9"] != nil { return
   // 211 月亮上往下看。塔是一张方的曼荼罗，金光一圈圈往外推，紫伞一圈比一圈近
   do { let pu = V3(0.70,0.62,1.0); _ = pu
     S(211,112.9,{ u in let a = 0.10+0.085*u; let h = pyTop+146-9.5*u-26*shove(u-5.6,1.2); let p = pyO+V3(-15+0.9*u,h,0); let U = V3(cos(a),0,sin(a)); let F = normalize(pyO+V3(-1.5,pyTop,0)-p); let R = normalize(cross(F,U)); return Cam(p: p,f: F,u: cross(R,F),fov: 42) }) { f,e,u in sea9(&f,&e); f.keyc *= 1.7; e.sea.z = 0; e.sea.x = 0.75; let bt = u/b1
-      // 光浪：每两拍一圈。单数是她的金，双数是彩葉的青；最后一圈走到一半就没了
-      var wv: [(Float,V3,Float)] = []; for k in 0..<5 { let x = bt-1-2*Float(k); if x < 0 || x > 2.2 { continue }; let r = 5+64*pow(x/1.7,0.9); let g = ss(0,0.24,x)*(1-ss(1.3,2.1,x))*(k == 4 ? 1-ss(0.35,0.8,x) : 1); wv.append((r,k%2 == 0 ? gold : cyan,1.15*g)); var v: [Ins] = []; for q in 0..<4 { let Y = YR(Float(q)*PI/2); func y(_ q: Float) -> Float { q > pyR(0) ? 1.0+1.4*ss(pyR(0)+3,pyR(0),q) : max(0,min(pyTop,(pyR(0)-q)/pyM*pyH+pyH))+1.4 }; silk(f,&v,(0...24).map { i in pyO+Y.act(V3(r,y(r),(Float(i)/24*2-1)*r)) },{ _ in 2.3 },{ _ in 1.0*g },{ _ in k%2 == 0 ? V3(1,0.86,0.56) : V3(0.6,0.95,1) },0.3) }; f.tra.append(("puff+",v)) }
-      for q in wv where q.2 > 0.02 { for j in 0..<16 { let a = Float(j)*PI/8+0.2; let d = V3(cos(a),0,sin(a)); let m = max(abs(d.x),abs(d.z)); let y = max(0,min(pyTop,(pyR(0)-q.0)/pyM*pyH+pyH)); f.lamps.append(lmp(pyO+d*(q.0/m)+V3(0,y+4.0,0),1.0,q.1,1000*q.2)) } }
-      pyAt(&f,u+6,{ _ in 1.0 },1,wv,flat: 1)
-      // 伞阵：第 k 圈走进来，站一拍，被浪掀掉；下一圈站得更近。最后一圈没有浪了
-      for k in 0..<5 { let rs = pyR(k)-4.3; let x = bt-2*Float(k); let q = 1-shove((x+0.9)*b1,3.6); let r = rs+(76+5*Float(k)-rs)*q; if x < -0.9 { continue }; let tw = 1+1.7*pow(max(0,rs-5)/64,1.1); pyRing(&f,u,r,11-k,{ h in k == 4 ? 0 : lin(tw+0.12*h,tw+1.15+0.12*h,x) },k+3,8.5*ss(0.01,0.20,q)) }
+      // 光浪：每两拍一道，五道。头四道一道比一道大，月盘从一弯细月长到满月；第五道是满月，浪走到伞阵跟前就散了
+      func wr(_ x: Float) -> Float { 5+170*(1-exp(-0.36*x)) }; func wx(_ r: Float) -> Float { -log(max(0.02,1-(r-5)/170))/0.36 }
+      var wv: [(Float,V3,Float)] = [], pw = [V4](repeating: .zero,count: 6); pw[0] = V4(pyO.x,pyO.z,pyR(0),1); var ph: Float = 0.17, inh: (Float,Float) = (0,0)
+      for k in 0..<5 { let x = bt-1-2*Float(k); let kf = Float(k); ph = mix(ph,[Float(0.34),0.50,0.66,0.83,1.0][k],ss(-0.10,0.55,x)); if x > -0.72 && x < 0 { let q = -x/0.72; inh = (mix(7,34,pow(q,1.5)),ss(1,0.55,q)*ss(0,0.12,q)) }
+        if x < 0 { continue }; let r = k == 4 ? 5+24*(1-exp(-1.7*x)) : wr(x); let g = ss(0,0.12,x)*(k == 4 ? 1-ss(1.2,2.0,x) : 1-ss(3.0,4.6,x)); pw[k+1] = V4(r,g*(0.88+0.06*kf),kf,k == 4 ? ss(0.42,1.75,x) : 0); if r < 92 { wv.append((r,k == 4 ? V3(0.80,0.86,1.0) : k%2 == 0 ? gold : cyan,g*(k == 4 ? 0.5*(1-ss(0.5,1.2,x)) : 1-ss(62,92,r)))) } }
+      pw.append(V4(ph,inh.0,inh.1,8.4)); do { let R = cross(f.cam.f,f.cam.u); pw.append(V4(pyTop,pyM,pyH,atan2(R.z,R.x))) }; e.pw = pw
+      e.slamA = V4(pyO.x,pyO.z,pyR(0)+3,(bt-1-wx(pyR(0)+3))*b1); e.slamB = V4(kn("w_a",1.25),(170-(pyR(0)+3-5))*0.558,13,-100)
+      for q in wv where q.2 > 0.02 { for j in 0..<16 { let a = Float(j)*PI/8+0.2; let d = V3(cos(a),0,sin(a)); let m = max(abs(d.x),abs(d.z)); let y = max(0,min(pyTop,(pyR(0)-q.0)/pyM*pyH+pyH)); f.lamps.append(lmp(pyO+d*(q.0/m)+V3(0,y+4.0,0),1.0,q.1,kn("w_l",620)*q.2)) } }
+      // 塔开头是暗的，每过一道浪就多亮起一截
+      let lvl = 0.42+0.13*(0..<4).reduce(Float(0)) { $0+ss(0.2,1.4,bt-1-2*Float($1)) }; pyAt(&f,u+6,{ _ in lvl },1,wv.map { ($0.0,$0.1,$0.2*kn("w_m",0.42)) },flat: 1)
+      // 伞阵：第 k 圈走进来，站一拍，被浪头掀起来，打着旋朝四面飞出画面；下一圈站得更近。最后一圈，浪没推动
+      for k in 0..<5 { let rs = pyR(k)-4.3; let x = bt-2*Float(k); let x0: Float = k == 0 ? 0.9 : 0.52; if x < -x0 { continue }; let q = 1-shove((x+x0)*b1,k == 0 ? 3.6 : 4.3); var r = rs+(114-1.5*Float(k)-rs)*q; if k > 0 { let rw = wr(x+1); r += 11*exp(-pow((rw-r-2)/10,2)) } /* 从画外飘进来；上一道浪迎面撞上，先被顶得往后一荡，浪过去了再逼上来 */; let hit = k == 4 ? 1e3 : 1+wx(rs-1.5); if x < hit-0.02 { pyRing(&f,u,r,11-k,{ _ in 0 },k+3,8.5*ss(0.01,0.20,q)) } else { pyBlow(&f,u,rs,11-k,(x-hit)*b1,k+3) } }
       go(&f,0,u,K,{ u in Rt(kD,-PI/2) },{ u in open(u) }); go(&f,1,u,K,{ u in Rt(pyO+V3(-pyLd(5),pyY(5)+0.02,-3.4),-PI/2) },{ u in calm(u,1) }); f.lamps.append(lmp(kD+V3(0,5,0),0.7,V3(1,0.90,0.74),240)); toy(&f,&e,kD,0.62,15,0.22) } }
   // 212 伞往两边让开。沿着台阶升上去，她进了圆里
   do { let G = Glide([(-0.2,pyO+V3(-94,7.5,-13),pyO+V3(0,26,0),46),(1.3,pyO+V3(-80,15,-9),pyO+V3(0,32,0),45),(2.8,pyO+V3(-65,31,-4.5),pyO+V3(0,42,0),42),(4.2,pyO+V3(-52,45,-1.2),pyO+V3(0,49,0),38),(5.3,pyO+V3(-45,49.6,-0.2),pyO+V3(0,pyTop+pyMoonY,0),36)],0.42,bank: 0.04,cap: 0.08); let iD = pyO+V3(-pyLd(5),pyY(5)+0.02,0)
