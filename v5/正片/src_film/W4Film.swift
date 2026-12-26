@@ -1,0 +1,56 @@
+import Foundation
+import simd
+// ───────── 第七稿 0:58 起，画卷和画卷外的世界，同一个布景一路用下去。机位只有这一份，时间就是全片的时间 ─────────
+nonisolated(unsafe) var wfOn = false
+/// 找机位用：WC="81.0=x,y,z,lx,ly,lz,fov;…"
+let wcEnv: [(Float,Cam)] = (ProcessInfo.processInfo.environment["WC"] ?? "").split(separator: ";").compactMap { r in let q = r.split(separator: "="); if q.count < 2 { return nil }; let v = q[1].split(separator: ",").compactMap { Float($0) }; return v.count < 7 ? nil : (Float(q[0])!,Cam(V3(v[0],v[1],v[2]),V3(v[3],v[4],v[5]),v[6])) }
+func wfBuild() { worldBuild(); glyKeys = glyP.keys.sorted(); holoKit(["sac","ya_red","kg","ir_lantern","ya_moon"]); wfOn = true; wfLyr(); questBuild(); wqLyr(); holoKit(["ir_jump","kg_live","ir_live","ya_live"]); adKit(); w6Lyr(); ledArt(); Chibi.castKit(); plzBuild() }
+// ── 水珠：从河面跃起来，越过立着的纸墙，跟着城一起落下去 ──
+let bdK: [(Float,V3)] = [(72.55,V3(-34,1.2,0)),(72.93,V3(-30,8,1)),(73.5,V3(-28,40,4)),(74.2,V3(-22,108,8)),(74.9,V3(-8,194,9)),(75.6,V3(16,270,7)),(76.15,V3(54,296,4)),(76.75,V3(116,214,2)),(77.36,V3(196,2,0))]
+func bdP(_ t: Float) -> V3 { spl(bdK,t) }
+let wfOut = Rail(k: [(72.2,V3(-74,8.0,-2),V3(-34,12,0),56,0),(72.6,V3(-57,6.2,-1.0),V3(-22,11,0),54,0),(72.93,V3(-46,7.5,0),V3(-16,13,1),56,0.02),(73.5,V3(-43,35,2),V3(-10,50,5),60,0.05),(74.2,V3(-37,101,5),V3(0,116,9),62,0.03),(74.9,V3(-24,190,8),V3(20,196,9),62,-0.03),(75.6,V3(0,272,9),V3(60,254,7),64,-0.05),(76.15,V3(38,302,8),V3(110,266,4),66,-0.03),(76.75,V3(70,292,8),V3(150,214,3),66,0),(77.32,V3(104,248,8),V3(200,148,4),64,0.02),(78.0,V3(172,164,12),V3(300,84,8),64,0.03),(78.7,V3(272,88,14),V3(420,46,10),64,0),(79.4,V3(388,40,12),V3(570,22,9),66,-0.02),(80.1,V3(505,30,6),V3(690,50,10),66,-0.02),(80.7,V3(590,33,6),V3(790,72,16),66,0),(81.3,V3(668,38,12),V3(850,84,70),64,0.04),(81.9,V3(748,44,20),V3(850,96,200),60,0.07),(82.5,V3(822,46,30),V3(760,112,230),58,0.08),(83.1,V3(886,44,40),V3(690,122,150),56,0.05),(83.8,V3(948,36,52),V3(600,136,60),56,0.02),(84.8,V3(1010,27,63),V3(520,148,14),57,0),(85.75,V3(1050,22,70),V3(500,150,0),58,0),(86.6,V3(1064,20,66),V3(500,146,0),58,0)])
+let wfMidP: [(Float,V3)] = [(63.9,V3(70,112,-26)),(64.6,V3(-6,96,-46)),(65.2,V3(-86,84,-66)),(66.0,V3(-196,78,-76)),(66.9,V3(-296,80,-74)),(67.8,V3(-352,86,-68)),(68.7,V3(-362,84,-58)),(69.4,V3(-332,68,-46)),(70.1,V3(-272,36,-24)),(70.7,V3(-210,12.5,-4)),(71.2,V3(-160,10.2,0)),(71.7,V3(-114,10.0,zz(-114))),(72.2,V3(-74,8.0,-2)),(72.7,V3(-52,6,-1))]
+func wfMid(_ t: Float) -> Cam { let p = spl(wfMidP,t); let th = PI*(1-ss(65.4,68.5,t)); let pit = kf([(64.3,-0.06),(66.4,-0.02),(68.4,0.10),(69.6,-0.06),(70.4,-0.28),(71.2,-0.02),(72.2,0.10)],t); let yw = 0.13*ss(67,68.4,t)*(1-ss(70,71,t)); let f = normalize(V3(cos(th+yw),pit,sin(th+yw))); let r = normalize(cross(f,V3(0,1,0))), u = cross(r,f); let bk: Float = -0.34*sin(th)+0.10*sin((t-69.6)*2.2)*ss(69.4,70,t)*(1-ss(71,71.8,t)); var c = Cam(p,p+f,kf([(64.3,64),(66,66),(67.6,58),(69.2,56),(70.4,68),(72.2,56)],t)); c.u = u*cos(bk)+r*sin(bk); return c }
+func slp(_ a: Cam,_ c: Cam,_ w: Float) -> Cam { let q = simd_slerp(simd_quatf(basis(a)),simd_quatf(basis(c)),w); return Cam(p: mix(a.p,c.p,w),f: q.act(V3(0,0,-1)),u: q.act(V3(0,1,0)),fov: mix(a.fov,c.fov,w)) }
+/// 从倒挂着的纸面翻正：两头都朝着海，只是一个头朝下。侧滚单独拆出来慢慢转，不走四元数的近路，免得半圈附近来回跳
+func wfOutRoll(_ a: Cam,_ b: Cam,_ t: Float) -> Cam { let w = s5((t-62.8)/3.0), k = ss(63.2,65.6,t); let f = normalize(mix(a.f,b.f,k)); func an(_ c: Cam) -> Float { let u0 = normalize(V3(0,1,0)-c.f*c.f.y), r0 = cross(c.f,u0); var q = atan2(dot(c.u,r0),dot(c.u,u0)); if q < -1.0 { q += 2*PI }; return q }; let q = mix(an(a),an(b),w); let u0 = normalize(V3(0,1,0)-f*f.y), r0 = cross(f,u0); return Cam(p: mix(a.p,b.p,ss(63.9,65.0,t)),f: f,u: u0*cos(q)+r0*sin(q),fov: mix(a.fov,b.fov,k)) }
+func wfCam(_ t: Float,_ S: Sht) -> Cam { if let q = camOv { return q }; if let q = wcEnv.first(where: { abs($0.0-t) < 0.006 }) { return q.1 }; if t < 62.8 { return t < 61.24 ? held(ukFly(t,S),t,0.003,21) : foldCam(t,S) }; if t < 72.2 { let m = wfMid(t); if t > 65.8 { return held(m,t,0.004,22) }; return held(wfOutRoll(rideCam(min(t,64.29),S),m,t),t,mix(0.003,0.004,ss(62.8,65.8,t)),t < 62.8 ? 21 : 21) }; if t > 144.7 { var c = wfR4.at(t); if t > 162.6 { let r = normalize(mix(right(c),V3(0,0,1),ss(162.6,164.8,t))); c.u = normalize(cross(r,normalize(c.f))) }; c = held(c,t,0.0035,41); let w = ss(144.7,145.3,t); return w >= 1 ? c : slp(held(wfR3.at(t),t,0.0035,41),c,w) }; if t > 115.6 { let c = held(wfR3.at(t),t,0.0035,41); let w = ss(115.6,116.4,t); return w >= 1 ? c : slp(held(wfQ.at(t),t,0.0035,41),c,w) }; if t > 85.75 { return held(wfQ.at(t),t,0.0035,41) }; let c = held(wfOut.at(t),t,0.0035,41); let w = ss(72.2,72.6,t); return w >= 1 ? c : slp(held(wfMid(t),t,0.004,22),c,w) }
+/// 领路的萨卡班甲鱼：全息，游在镜头前头；出了纸口往旁边一让
+func wfGuide(_ f: inout Fr,_ t: Float,_ S: Sht,_ sK: Float,_ hK: Float,_ up: Float,_ on0: Float) { let on = on0*ss(61.75,62.35,t); if on < 0.01 { return }; let wv = 0.9*sin(t*2.1), H: Float = 5.2; var M = S.at(sK+3,rvZ(sK+3)*0.9+wv,hK-H*0.45+0.35*sin(t*2.7)); let u2 = up*up; M[3] += V4(-3.15*u2,2.75*u2,-2.4*u2,0); let ez = M[3].xyz3; f.holoAdd("h_sac",M*YR(-PI/2+0.45+0.22*sin(t*2.1+1))*R4(0.10*sin(t*2.1+0.4),V3(0,0,1)),H,t,gain: 1.05*on,col: V3(0.42,0.80,1.0),wy: nil,dot: 1.6); f.lamps.append(lmp(ez,1.2,V3(0.62,0.82,1.0),160*on)) }
+nonisolated(unsafe) var wfL: [Kj] = []
+func wfLyr() { wfL = []; let S0 = Sht(73)
+  // 第九句：出了纸口，五个大字竖着站在海面上，转身的时候从旁边掠过去
+  do { let cm = wfMid(65.5); let R = V3(0,0,-1); let p0 = cm.p+V3(-150,34,0)+R*(-64); for (i,c) in lcF(9).enumerated() { let P = p0-V3(0,21*Float(i),0); var K = Kj(c: c.c,p: P,r: R,u: V3(0,1,0),s: 19,t: c.t,out: 67.0+0.08*Float(i)) { j,q in (P+V3(0,-30-10*q.h2,30*(q.h-0.5)),V3(0,50,0)) }; K.lead = 0.6; K.w = 7; K.N = 40; K.fat = 1.5; K.g = 7; K.wv = V3(0,14,0); K.rad = 20; K.fade = 1.2; K.col = V3(1,0.95,0.82); K.col2 = V3(1,0.82,0.54); wfL.append(K) } }
+  // 第十句：跟着水珠往上，一个字接一个字悬在纸墙前面，镜头擦着它们升上去
+  for (i,c) in lcF(10).enumerated() { let tm = c.t+0.38; let cm = wfCam(tm,S0); let R = right(cm), U = upv(cm); let sd: Float = i%2 == 0 ? -1 : 1; let D: Float = 23; let H = tan(cm.fov*PI/360)*D; let p = cm.p+cm.f*D+R*(sd*H*(0.92+0.10*Float(i%3)))+U*(H*(0.18-0.10*Float(i%3))); var K = Kj(c: c.c,p: p,r: R,u: U,s: H*0.36,t: c.t,out: c.t+0.95) { j,q in (bdP(c.t-0.2)+V3(q.h-0.5,q.h2-0.5,q.h-q.h2)*6,V3(0,10,0)) }; K.lead = 0.38; K.w = 11; K.N = 34; K.g = 6.5; K.fat = 1.4; K.wv = V3(0,-6,0); K.fade = 0.6; K.col = V3(1,0.94,0.80); K.col2 = V3(1,0.78,0.46); wfL.append(K) } }
+/// 大盃底下留得住的：临街的矮铺面和树
+func cupLow(_ n: String) -> Bool { n.hasPrefix("@mtt") || ["@mc0","@mc1","@mc2","@mc3","@mc4","@mc6","@mcA","@mcB"].contains(n) }
+/// 摆一张大全息，光从它身前打到四周
+func wfBig(_ f: inout Fr,_ n: String,_ p: V3,_ H: Float,_ on: Float,_ ex: Float,_ c: V3,_ w: Float,wy: Float? = nil,tilt: Float = 0.6,lift: Float = 0,hot: Float = 0,g: Float = 1,col: V3 = V3(0.30,0.85,1.0)) { if chrOff { return }; if on < 0.01 { return }; f.holoAdd("h_"+n,standM(f,p,ex,tilt,H),H,f.t,gain: g*on,col: col,wy: wy,dot: 1.5,lift: lift,hot: hot); f.lamps.append(lmp(p+V3(0,H*0.55,0)+normalize(f.cam.p-p)*(4+H*0.05),1+H*0.015,c,w*on)) }
+func wfAt(_ t: Float) -> (Fr,Env) { wfOn = true; swell = 1; i8 = false; toriiK = mix(1,0.105-0.06*ss(86,90,t),ss(75.6,77.4,t)); fishGap = .zero; do { let k = ss(116.4,118.2,t)*(1-ss(124.4,126.0,t)); if k > 0.001 { fishEye = wfR3.at(t).p; let q = V3(-440,74,56)-fishEye; fishGap = V4(normalize(q),0.92*64/max(60,length(q))*k) } }; let far = ss(64.6,67,t)*(1-ss(105.6,107.6,t))+ss(125.8,127.8,t)*(1-ss(143.4,145,t))+ss(153,154.6,t)*(1-ss(162.4,163.8,t)); farK = 0.5*far; var (f,e) = foldAt(t); let S = Sht(t); let c = f.cam; let mo = normalize(V3(0.984,0.150,0.070)), am = -mo
+  // 换掉旧的岛和小鸟居；三人舞台换成大盃，周围的楼让开
+  f.dyn = f.dyn.filter { !["@horai_isle","@gake_2","@gtr"].contains($0.key) }; do { let O = S.at(sX,sZ)*T4(V3(0,sY,0)); let o = O[3].xyz3; for k in Array(f.dyn.keys) where ["@tw","@pg","@tn","@mc","@mt","@mr","@kin","@to_","@hz","@lp"].contains(where: { k.hasPrefix($0) }) { f.dyn[k] = f.dyn[k]!.filter { let r = length(V2($0.m[3].x-o.x,$0.m[3].z-o.z)); return r > 78 || $0.m[3].y > 70 || cupLow(k) && r > 17 && $0.m[3].y < 1.5 } }; soraPlus(&f,&e,t,O,0.9) }
+  outAt(&f,&e,t); sprayAt(&f,t); e.sea = seaP; e.wA = V4(1,-1.15,0.34,0.045); e.wA2 = V4(1.9,2.2,1.6,0); f.lamps.append(lmp(V3(900,14,300),16,V3(0.40,0.55,1.0),4e5)); f.lamps.append(lmp(V3(215,10,-500),12,V3(1.0,0.42,0.58),2e5))
+  if far > 0 { e.keyK = mix(3.4,1.5,far); let k5 = mix(1,4.4,far); for k in f.dyn.keys where ["@tw","@mc","@pg","@tn","@na","@ne","@gl","@cl","@ml","@st","@mt","@mr","@rg"].contains(where: { k.hasPrefix($0) }) { for j in f.dyn[k]!.indices { f.dyn[k]![j].col.w *= k5 } } }; if t > 64.5 && t < 107 || t > 126.6 { e.cell = 30; e.gN = 64 }
+  f.moon = V4(mo,0.075); f.key = normalize(V3(0.97,0.22,0.06)); e.cloud[0] = V4(620,70,0.0036,1); e.c3.x = 600; f.near = 0.3; f.fog = V4(mix(0.0016,0.00040,far),mix(0.006,0.0030,far),60,-4)
+  // 水珠那段我们在城的背光面：补一道跟着镜头来的冷光，屋顶才看得清
+  do { let w = ss(66.4,67.6,t)*(1-ss(80.0,81.6,t)); if w > 0 { f.key = normalize(mix(f.key,normalize(V3(-0.72,0.58,0.36)),w)); e.keyK = mix(e.keyK,5.5,w); f.keyc = mix(f.keyc,V3(0.80,0.84,1.0),w) } }
+  // 河尽头撑红伞的八千代：脚踩在头顶那段河上，跟着纸倒过来
+  if t < 68 { let on = ss(61.9,62.7,t)*(1-ss(65.6,66.6,t)); if on > 0.01 { let s: Float = 268, H: Float = 58; f.holoAdd("h_ya_red",S.at(s,rvZ(s)+2,0.4)*YR(-PI/2+0.06),H,t,gain: 1.05*on,wy: nil,dot: 1.5); f.lamps.append(lmp(S.pt(s-6,rvZ(s),H*0.5),2.0,V3(1.0,0.50,0.46),9e3*on)) } }
+  // 海上捧灯的彩葉：出了纸口转身，第一眼看见的就是她
+  if t > 64 && t < 76 { wfBig(&f,"ir_lantern",V3(-190,-1.1,270),130,ss(64.2,65.2,t)*(1-ss(74.5,75.5,t)),0.05,V3(1.0,0.72,0.34),1.6e5,wy: -1.15,tilt: 0.25,lift: 0.15,hot: 1.8) }
+  // 那颗水珠
+  if t > 72.5 && t < 77.36 { let P = bdP(t); let R: Float = mix(0.6,2.6,ss(72.55,73.6,t)); _ = P; beadAt(&f,t,R) }
+  // 雨：水珠砸进城里那一刻下起来，浪撞上鸟居以后收
+  let rn = ss(77.3,77.8,t)*(1-ss(80.4,82.2,t)); let wt = ss(77.3,78.2,t)*(1-0.5*ss(82,106,t)); if wt > 0 { e.wet = V4(wt,rn,0,0); veilAt(&f,t,rn*0.9+0.10*ss(77.3,78,t)); if t < 79.6 { rainAt(&f,t,rn*0.8) } }
+  let bw = ss(82.0,84.2,t)*(1-ss(92,97,t)); if bw > 0.001 { e.bow = V4(am,bw) }
+  if t > 81.5 && t < 96 { wfBig(&f,"kg",V3(120,-14,-6),250,ss(82.0,83.8,t)*(1-ss(92.5,95,t)),-0.10,V3(1.0,0.66,0.60),2.4e4,tilt: 0.3) }
+  // 浪头撞上鸟居的脚，水冲起来
+  if t > 80.0 && t < 90 { dropAt(&f,t+3.1,V3(612,2,-70),V3(-30,0,-10),60,ss(80.3,80.8,t)*(1-ss(86,88,t))); dropAt(&f,t+0.4,V3(612,2,90),V3(-30,0,10),60,ss(80.3,80.8,t)*(1-ss(86,88,t))) }
+  if t > 85.4 && t < 110 { questAt(&f,t) }; if t > 104.3 && t < 119 && !sbOn { strmAt(&f,t) }; if !sbOn { riverHolo(&f,t) }; if t > 113 { w6At(&f,&e,t) }
+  if !sbOn { for K in t > 80 ? wqL : wfL where t > K.t-1.2 && t < K.out+2.4 { kanAdd(&f,K,t) } }
+  if t > tSlam && t < tSlam+12 { let q = t-tSlam; e.slamA = V4(0,shB,shW+1,q); e.slamB = V4(11*exp(-q*0.10),88,64,0.6) } else { e.slamA = .zero }
+  // 对焦：跟水珠那段每拍在水珠和城之间换一次
+  if t > 64.3 { var fd: Float = 500, px: Float = 0; if t < 72.4 { let g = focF(t,c); f.focus = g.0; f.ap = g.1 } else { if t < 77.4 { let b = max(4,length(bdP(t)-c.p)); fd = b; px = 2.6*(1-ss(76.4,77.3,t)) /* 一直对在水珠上，城只虚一点点 */ }; f.focus = fd; f.ap = px > 0.01 ? apPx(px,fd,c.fov) : 0 } }
+  castAt(&f,t); if t > 143.2 { w7At(&f,&e,t) }; if t < ukZ { ukApply(&f,&e,t,S) }
+  return (f,e) }

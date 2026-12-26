@@ -1,0 +1,27 @@
+import Foundation
+import simd
+// ───────── 第六稿的体素件：先按形体填格子，再出面；每个面记住自己哪条边是真的棱 ─────────
+// 棱上倒一点小圆角接光，平的地方不画格子线，所以看着是一格一格堆的，但不像砖
+typealias I3 = SIMD3<Int>
+@inline(__always) func rgb8(_ c: V3) -> UInt32 { let q = simd_clamp(c,.zero,V3(repeating: 1))*255; return UInt32(q.x)|UInt32(q.y)<<8|UInt32(q.z)<<16 }
+/// 一格的内容：低 24 位颜色，高 8 位材质加一（0 空，1 实心，3 发光）
+@inline(__always) func vx(_ c: V3,_ m: UInt32 = 0) -> UInt32 { rgb8(c)|(m+1)<<24 }
+final class VG { let s: Float; let o: I3, n: I3; var g: [UInt32]; var c8 = false // 图纸按粗格画、实际用细一倍的格子：点一格就填八小格
+  init(_ s: Float,_ o: I3,_ n: I3) { self.s = s; self.o = o; self.n = n; g = [UInt32](repeating: 0,count: n.x*n.y*n.z) }
+  init(_ s: Float,_ lo: V3,_ hi: V3) { self.s = s; o = I3(Int(floor(lo.x/s))-2,Int(floor(lo.y/s))-2,Int(floor(lo.z/s))-2); n = I3(Int(ceil(hi.x/s))+3,Int(ceil(hi.y/s))+3,Int(ceil(hi.z/s))+3)&-o; if n.x*n.y*n.z > 130_000_000 { die("体素格太多 \(n)") }; g = [UInt32](repeating: 0,count: n.x*n.y*n.z) }
+  /// 按格心坐标填；返回 0 表示不动
+  func fill(_ lo: V3,_ hi: V3,_ f: @escaping (V3,I3) -> UInt32) { let a = I3(max(1,Int(floor(lo.x/s))-o.x),max(1,Int(floor(lo.y/s))-o.y),max(1,Int(floor(lo.z/s))-o.z)), b = I3(min(n.x-2,Int(ceil(hi.x/s))-o.x),min(n.y-2,Int(ceil(hi.y/s))-o.y),min(n.z-2,Int(ceil(hi.z/s))-o.z)); if a.x > b.x || a.y > b.y || a.z > b.z { return }; let nx = n.x, ny = n.y, o = self.o, s = self.s
+    g.withUnsafeMutableBufferPointer { p in let q = p.baseAddress!; DispatchQueue.concurrentPerform(iterations: b.z-a.z+1) { k in let z = a.z+k; for y in a.y...b.y { let row = nx*(y+ny*z); for x in a.x...b.x { let i = I3(x,y,z)&+o; let v = f(V3(Float(i.x)+0.5,Float(i.y)+0.5,Float(i.z)+0.5)*s,i); if v != 0 { q[row+x] = v } } } } } }
+  @inline(__always) func put(_ p: V3,_ v: UInt32) { if c8 { let h = s*0.5; for k in 0..<8 { put1(p+V3(k&1 == 0 ? -h : h,k&2 == 0 ? -h : h,k&4 == 0 ? -h : h),v) } } else { put1(p,v) } }
+  @inline(__always) func put1(_ p: V3,_ v: UInt32) { let i = I3(Int(floor(p.x/s)),Int(floor(p.y/s)),Int(floor(p.z/s)))&-o; if i.x < 1 || i.y < 1 || i.z < 1 || i.x > n.x-2 || i.y > n.y-2 || i.z > n.z-2 { return }; g[i.x+n.x*(i.y+n.y*i.z)] = v }
+  /// 沿一条线的圆管，粗细可变
+  func tube(_ P: (Float) -> V3,_ R: (Float) -> Float,_ N: Int,_ c: (Float,V3) -> UInt32) { for i in 0...N { let u = Float(i)/Float(N); let p = P(u), r = R(u); let k = Int(ceil(r/s)); for z in -k...k { for y in -k...k { for x in -k...k { let d = V3(Float(x),Float(y),Float(z))*s; if length(d) <= r { put(p+d,c(u,d)) } } } } } }
+  /// 只留看得见的面。p：低四位是真棱，次四位是凹缝，最高位表示这一面记过边
+  func vox(_ name: String,_ lamp: Float = 0) -> Vox { let v = Vox(); v.s = s; v.name = name; if keepOcc && !(name.hasPrefix("@g") && Int(name.dropFirst(2)) != nil) { occ[name] = Occ(s,o,n,g.map { $0 != 0 ? 1 : 0 }) }; let nx = n.x, nxy = n.x*n.y; let dl = [1,-1,nx,-nx,nxy,-nxy]; let ax: [(Int,Int)] = [(nx,nxy),(nx,nxy),(1,nxy),(1,nxy),(1,nx),(1,nx)]; var parts = [[Quad]](repeating: [],count: n.z); let o = self.o, n = self.n
+    g.withUnsafeBufferPointer { g in parts.withUnsafeMutableBufferPointer { P in let pp = P.baseAddress!; DispatchQueue.concurrentPerform(iterations: n.z-2) { k in let z = k+1; var q: [Quad] = []; for y in 1..<n.y-1 { for x in 1..<nx-1 { let id = x+nx*(y+n.y*z); let c = g[id]; if c == 0 { continue }; for f in 0..<6 { let up = dl[f]; if g[id+up] != 0 { continue }; var m = 32768; let (a,b) = ax[f]; for (i,d) in [-a,a,-b,b].enumerated() { let e = id+d; if e+up < 0 || e+up >= g.count || e < 0 || e >= g.count { continue }; if g[e+up] != 0 { m |= 16<<i } else if g[e] == 0 { m |= 1<<i } }; q.append(Quad(x: Int16(x+o.x),y: Int16(y+o.y),z: Int16(z+o.z),f: UInt8(f),m: UInt8((c>>24)-1),r: UInt8(c&255),g: UInt8((c>>8)&255),b: UInt8((c>>16)&255),e: 0,w: 1,h: 1,p: UInt16(m))) } } }; pp[z] = q } } }
+    v.q = Array(parts.joined()); if lamp > 0 { var A: [I3:(V3,V3,Float,V3,V3)] = [:]; for a in v.q where a.m == 2 { let p = V3(Float(a.x),Float(a.y),Float(a.z))*s+V3(repeating: s/2); let k = I3(Int(floor(p.x/lamp)),Int(floor(p.y/lamp)),Int(floor(p.z/lamp))); var t = A[k] ?? (.zero,.zero,0,V3(repeating: 1e9),V3(repeating: -1e9)); t.0 += p; t.1 += s2l(V3(Float(a.r),Float(a.g),Float(a.b))/255); t.2 += 1; t.3 = simd_min(t.3,p); t.4 = simd_max(t.4,p); A[k] = t }; v.lights = A.values.map { VLight(p: $0.0/$0.2,f: 2,h: simd_max(($0.4-$0.3)*0.5,V3(repeating: s*0.5)),area: $0.2*s*s*0.5,c: $0.1/$0.2,m: 2,k: 0,omni: true) } }; v.bounds(); g = []; return v } }
+func hash3(_ x: Int,_ y: Int,_ z: Int) -> Float { hash2(x &+ z &* 7919,y &+ z &* 104729) }
+func vn3(_ p: V3) -> Float { let i = floor(p), f = p-i; let u = f*f*(3-2*f); let x = Int(i.x), y = Int(i.y), z = Int(i.z); func e(_ a: Int,_ b: Int,_ c: Int) -> Float { hash3(x+a,y+b,z+c) }; let a = mix(mix(e(0,0,0),e(1,0,0),u.x),mix(e(0,1,0),e(1,1,0),u.x),u.y), b = mix(mix(e(0,0,1),e(1,0,1),u.x),mix(e(0,1,1),e(1,1,1),u.x),u.y); return mix(a,b,u.z) }
+func fb3(_ p: V3,_ o: Int) -> Float { var a: Float = 0.5, s: Float = 0, q = p; for _ in 0..<o { s += a*vn3(q); q = V3(q.y*1.7+3.1,q.z*1.9+1.7,q.x*1.8+5.3); a *= 0.5 }; return s }
+/// 细胞噪声：最近的种子有多远、是哪一颗
+func cel(_ p: V3) -> (Float,Float) { let i = floor(p); var b: Float = 9, id: Float = 0; for z in -1...1 { for y in -1...1 { for x in -1...1 { let c = i+V3(Float(x),Float(y),Float(z)); let X = Int(c.x), Y = Int(c.y), Z = Int(c.z); let q = c+V3(hash3(X,Y,Z),hash3(X+31,Y,Z+7),hash3(X,Y+17,Z+3)); let d = length(q-p); if d < b { b = d; id = hash3(X+5,Y+9,Z+13) } } } }; return (b,id) }

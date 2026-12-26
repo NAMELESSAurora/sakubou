@@ -1,0 +1,20 @@
+import Foundation
+import simd
+// ───────── 大洋：巨构在水线上的轮廓算成一张距离图；浮着的东西和着色器用同一组浪 ─────────
+let seaN = 1500, seaT: Float = 2, seaO = V2(-900,-1550)
+nonisolated(unsafe) var seaMap: [Float] = [], seaRim: [(V2,V2)] = [], seaP = V4(2.7,210,1,2.72)
+let oceW: [(Float,Float,Float)] = [(0.10,1,1),(-0.44,0.73,0.60),(0.58,0.54,0.46),(-0.86,0.40,0.30),(0.95,0.29,0.20),(-0.22,0.20,0.13),(0.38,0.13,0.080),(-1.2,0.085,0.05)]
+func seaMsk(_ p: V2) -> Float { let c = V2((shA+shB)/2,0), h = V2((shB-shA)/2+8,shW+1); let d = simd_abs(p-c)-h; let s = length(simd_max(d,V2.zero))+min(max(d.x,d.y),0); let a = mix(0.05,1,ss(-4,120,s)), r = uRo+4; return a*mix(0.02,1,ss(r,r+90,length(p-V2(uX,0)))) }
+/// 海面在 (x,z) 高出平均水面多少（不含碎浪和回波）
+func seaH(_ x: Float,_ z: Float,_ t: Float) -> Float { let p = V2(x,z); let q = p+22*V2(sin(z*0.0061+1.3),sin(x*0.0052+4.1)); var r: Float = 0; for (i,w) in oceW.enumerated() { let k = 2*PI/(w.1*seaP.y); let a = seaP.w+w.0; r += w.2*(exp(0.85*sin((cos(a)*q.x+sin(a)*q.y)*k-(9.8*k).squareRoot()*t+Float(i)*2.4))-1.19)/0.95 }; return r*seaP.x*seaMsk(p) }
+/// 把一件件巨构落到水面上：水线上下这一层有体素的格子记下来，再算每一格离它们多远
+func seaBake(_ J: [(String,M4)]) { let N = seaN; var on = [Bool](repeating: false,count: N*N); for (n,m) in J { guard let v = voxLib[n] else { continue }; let k = length(V3(m[0].x,m[0].y,m[0].z)); let y0 = (-1.15-m[3].y)/k/v.s; let r = 5.0/k/v.s; for q in v.q { let f = Int(q.f)&7; let y = Float(q.y); let hh = f < 4 && f > 1 ? 0 : Float(q.h); if y > y0+r || y+hh < y0-r { continue }; let a = Int(max(1,q.w)), b = f == 2 || f == 3 ? Int(max(1,q.h)) : 1; for i in 0..<a { for j in 0..<b { var p = V3(Float(q.x),y,Float(q.z))*v.s; if f < 2 { p.z += Float(i)*v.s } else if f < 4 { p.x += Float(i)*v.s; p.z += Float(j)*v.s } else { p.x += Float(i)*v.s }; let w = m*V4(p,1); let c = (V2(w.x,w.z)-seaO)/seaT; let x = Int(c.x), z = Int(c.y); if x >= 0 && z >= 0 && x < N && z < N { on[z*N+x] = true } } } } }
+  // 精确的平面距离，先横后竖
+  var g = [Float](repeating: 1e9,count: N*N); func ed(_ f: [Float]) -> [Float] { let n = f.count; var d = f, v = [Int](repeating: 0,count: n), z = [Float](repeating: 0,count: n+1); var k = 0; z[0] = -1e18; z[1] = 1e18; for q in 1..<n { func it(_ a: Int) -> Float { ((f[q]+Float(q*q))-(f[a]+Float(a*a)))/Float(2*q-2*a) }; var s = it(v[k]); while s <= z[k] { k -= 1; s = it(v[k]) }; k += 1; v[k] = q; z[k] = s; z[k+1] = 1e18 }; k = 0; for q in 0..<n { while z[k+1] < Float(q) { k += 1 }; d[q] = Float((q-v[k])*(q-v[k]))+f[v[k]] }; return d }
+  g.withUnsafeMutableBufferPointer { b in let B = b; DispatchQueue.concurrentPerform(iterations: N) { z in let r = ed((0..<N).map { on[z*N+$0] ? 0 : 1e9 }); for x in 0..<N { B[z*N+x] = r[x] } } }
+  g.withUnsafeMutableBufferPointer { b in let B = b; DispatchQueue.concurrentPerform(iterations: N) { x in let r = ed((0..<N).map { B[$0*N+x] }); for z in 0..<N { B[z*N+x] = r[z] } } }
+  seaMap = g.map { min(400,$0.squareRoot()*seaT) }
+  // 水线外一圈的点，浪花从这里溅起来
+  seaRim = []; for z in 2..<N-2 { for x in 2..<N-2 { let d = seaMap[z*N+x]; if d > 1.5 && d < 3.6 && hash2(x,z) < 0.20 { let gr = V2(seaMap[z*N+x+1]-seaMap[z*N+x-1],seaMap[(z+1)*N+x]-seaMap[(z-1)*N+x]); if length(gr) > 0.5 { seaRim.append((seaO+V2(Float(x)+0.5,Float(z)+0.5)*seaT,normalize(gr))) } } } }; print("水线 \(on.filter { $0 }.count) 格，溅点 \(seaRim.count)") }
+/// 浪拍上去溅起来的水：浪头到了、又是迎着浪的一面，才往上冲
+func sprayAt(_ f: inout Fr,_ t: Float) { var v: [Ins] = []; let wd = V2(cos(seaP.w),sin(seaP.w)); for (i,q) in seaRim.enumerated() { let fc = -dot(q.1,wd); if fc < 0.05 { continue }; let h1 = hash2(i,601), h2 = hash2(i,602); for j in 0..<9 { let age = (Float(j)+fr1(t*4+h1))*0.25; let t0 = t-age; let a = seaH(q.0.x,q.0.y,t0), b = seaH(q.0.x,q.0.y,t0-0.35); let s = ss(1.2,5.0,(a-b)/0.35)*ss(-1.0,3.0,a)*fc; if s < 0.05 { continue }; let v0 = (9+13*h2)*s; let y = a+v0*age-4.9*age*age; if y < a-2 { continue }; let p = V3(q.0.x+q.1.x*(1.5+5*age*h1),-1.15+y,q.0.y+q.1.y*(1.5+5*age*h1)); let R = (1.6+4.6*age)*(0.7+0.6*h2); let al = 0.16*s*ss(0,0.2,age)*(1-ss(1.2,2.25,age)); if al > 0.004 { v.append(Ins(T4(p)*S4(V3(R,R*1.25,1)),V3(0.80,0.88,1.0),al,k: 21,y: h1*40+Float(j),z: 1)) } } }; if !v.isEmpty { f.tra.append(("puff+",v)) } }
